@@ -24,7 +24,7 @@ impl<R: Runtime> ThermalPrinter<R> {
                 crate::desktop_printers::windows::get_printers_info_win().map_err(|err| {
                     let err_msg = format!("Error getting printers info: {}", err);
                     log::error!("{}", err_msg);
-                    Error::Io(std::io::Error::new(std::io::ErrorKind::Other, err_msg))
+                    Error::Io(std::io::Error::other(err_msg))
                 })?;
             Ok(printer)
         }

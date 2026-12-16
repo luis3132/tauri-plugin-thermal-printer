@@ -31,12 +31,6 @@ impl PrinterControl {
         vec![0x0A]
     }
 
-    /// Retorno de carro
-    /// CR
-    // pub fn carriage_return() -> Vec<u8> {
-    //     vec![0x0D]
-    // }
-
     /// Avance de papel (feed)
     /// ESC d n
     /// # Arguments

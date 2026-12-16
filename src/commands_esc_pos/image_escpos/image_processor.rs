@@ -197,7 +197,7 @@ impl ImageProcessor {
     /// Los bytes se empaquetan en formato big-endian (MSB primero)
     pub fn image_to_bytes(binary: &ImageBuffer<Luma<u8>, Vec<u8>>) -> Vec<u8> {
         let (width, height) = binary.dimensions();
-        let byte_width = ((width + 7) / 8) as usize;
+        let byte_width = width.div_ceil(8) as usize;
         let mut image_data = vec![0u8; byte_width * height as usize];
 
         for y in 0..height {
