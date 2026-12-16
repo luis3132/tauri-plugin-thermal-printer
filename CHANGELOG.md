@@ -1,0 +1,96 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+No changes to the public API or to how printing behaves.
+
+### Changed
+
+- Minimum supported Rust version is now **1.88** (was 1.77.2), as required by
+  `image` 0.25 and `encoding_rs` 0.8.44.
+- Dependencies updated: `image` 0.25, `base64` 0.23, `kamadak-exif` 0.6.
+  The minimum `tauri` (2.9.5) and `@tauri-apps/api` (2.10.1) are unchanged, so
+  apps are not forced onto a newer Tauri.
+- Android: `androidx.core:core-ktx` 1.13.1 (was 1.9.0), the newest version that
+  does not require apps to raise `compileSdk` or their Android Gradle plugin.
+- Android: the plugin no longer declares `appcompat` and `material`, which it
+  never used. Tauri apps already include both.
+- Android: the standalone Gradle setup uses AGP 8.13.0 and Kotlin 2.2.10, so the
+  plugin builds on its own again with current Tauri. Inside an app, the app's
+  AGP and Kotlin are used, as before.
+
+### Removed
+
+- The unused `printers` crate dependency on Linux and macOS.
+- Dead code: an unused PowerShell printer struct on Windows, an always-true
+  platform check on mobile, and the platform-specific desktop printer code that
+  was compiled into mobile builds without being used.
+
+### Internal
+
+- GitHub Actions CI: rustfmt, clippy (`-D warnings`) and tests on Linux, Windows
+  and macOS; Android library build; iOS check (including the Swift package); JS
+  type-check and build.
+- `cargo fmt` across the crate and all clippy warnings fixed.
+- `android/.gradle/` and `android/local.properties` are no longer tracked.
+- Native unit tests for Android (Kotlin) and iOS (Swift).
+
+## [2.1.5] - 2026-10-25
+
+### Fixed
+
+- Android Bluetooth: large jobs such as images printed only partially. Data is
+  now written in chunks and the socket stays open until the printer confirms
+  delivery (`DLE EOT 1` reply, or a size-based timeout).
+- Images are sent as `GS v 0` in 24-row bands, so generic printers with small
+  buffers start printing right away instead of printing in pieces or garbage.
+- `table()` accepts the sections returned by `text()` as cells, as the README
+  shows.
+- Android: a paired Bluetooth printer can be addressed by its name when the
+  identifier is not a MAC, USB or network address.
+
+### Added
+
+- Full example app in `examples/tauri-app` with sample receipts, images and the
+  Android project.
+
+## [2.1.4] - 2026-07-23
+
+### Added
+
+- NV logo: store an image in the printer's non-volatile memory (`setLogo`,
+  `FS q`) and print it later (`logo`, `FS p`).
+- Tables: `word_wrap` option to wrap cells by word instead of by character.
+
+### Removed
+
+- The template `ping` command and its permissions.
+
+## [2.1.2] - 2026-07-18
+
+### Added
+
+- Barcodes: Aztec, GS1 DataBar 2D, MaxiCode and Composite symbols.
+- Printer control: generic buzzer (`Beep2`), double-strike, line spacing,
+  character spacing, absolute position, tab stops, left margin and print area
+  width.
+
+## [2.1.0] - 2026-07-17
+
+### Added
+
+- iOS support: discovery and printing over the network (Bonjour) and BLE.
+- Android: network and USB printers, alongside Bluetooth.
+
+Earlier versions are listed in the git history.
+
+[Unreleased]: https://github.com/luis3132/tauri-plugin-thermal-printer/compare/2.1.5...HEAD
+[2.1.5]: https://github.com/luis3132/tauri-plugin-thermal-printer/compare/2.1.4...2.1.5
+[2.1.4]: https://github.com/luis3132/tauri-plugin-thermal-printer/compare/2.1.2...2.1.4
+[2.1.2]: https://github.com/luis3132/tauri-plugin-thermal-printer/compare/2.1.0...2.1.2
+[2.1.0]: https://github.com/luis3132/tauri-plugin-thermal-printer/releases/tag/2.1.0

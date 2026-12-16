@@ -235,5 +235,5 @@ fn push_encoded_char(line: &mut RenderedLine, encoded: EncodedChar) {
 }
 
 fn push_padding(bytes: &mut Vec<u8>, width: usize, text_width: usize) {
-    bytes.extend(std::iter::repeat(b' ').take(width.saturating_sub(text_width)));
+    bytes.extend(std::iter::repeat_n(b' ', width.saturating_sub(text_width)));
 }

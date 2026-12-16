@@ -11,14 +11,20 @@ final class NetworkPrinter {
   private let lock = NSLock()
 
   func printRawData(identifier: String, data: Data, completion: @escaping (Error?) -> Void) {
-    guard let sep = identifier.lastIndex(of: ":") else {
+    let hostPart: String
+    let portNumber: UInt16
+    switch PrinterIdentifier.networkEndpoint(identifier) {
+    case .success(let endpoint):
+      hostPart = endpoint.host
+      portNumber = endpoint.port
+    case .failure(.missingSeparator):
       completion(Self.error("Invalid network identifier: \(identifier)"))
       return
+    case .failure(.invalidPort):
+      completion(Self.error("Invalid network port: \(identifier)"))
+      return
     }
-    let hostPart = String(identifier[identifier.startIndex..<sep])
-    let portPart = String(identifier[identifier.index(after: sep)...])
-
-    guard let portNumber = UInt16(portPart), let port = NWEndpoint.Port(rawValue: portNumber) else {
+    guard let port = NWEndpoint.Port(rawValue: portNumber) else {
       completion(Self.error("Invalid network port: \(identifier)"))
       return
     }

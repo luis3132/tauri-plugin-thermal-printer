@@ -87,8 +87,7 @@ class BluetoothPrinter(private val context: Context) {
         socket.outputStream.write(byteArrayOf(0x10, 0x04, 0x01))
         socket.outputStream.flush()
 
-        val timeoutMs = (MIN_DRAIN_MS + size * 1000L / SLOW_LINK_BYTES_PER_SEC)
-            .coerceAtMost(MAX_DRAIN_MS)
+        val timeoutMs = drainTimeoutMs(size)
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             val available = try { input.available() } catch (_: IOException) { 0 }
@@ -101,13 +100,17 @@ class BluetoothPrinter(private val context: Context) {
         Log.d(TAG, "No status reply after $timeoutMs ms; closing")
     }
 
-    private companion object {
-        const val WRITE_CHUNK_SIZE = 1024
-        const val POLL_INTERVAL_MS = 20L
-        const val MIN_DRAIN_MS = 1000L
-        const val MAX_DRAIN_MS = 20_000L
+    internal companion object {
+        private const val WRITE_CHUNK_SIZE = 1024
+        private const val POLL_INTERVAL_MS = 20L
+        internal const val MIN_DRAIN_MS = 1000L
+        internal const val MAX_DRAIN_MS = 20_000L
         // Pessimistic SPP throughput used to size the fallback wait.
-        const val SLOW_LINK_BYTES_PER_SEC = 5_000L
+        private const val SLOW_LINK_BYTES_PER_SEC = 5_000L
+
+        /** Fallback wait for a printer that never answers `DLE EOT 1`, sized to the job. */
+        internal fun drainTimeoutMs(size: Int): Long =
+            (MIN_DRAIN_MS + size * 1000L / SLOW_LINK_BYTES_PER_SEC).coerceAtMost(MAX_DRAIN_MS)
     }
 
     /**

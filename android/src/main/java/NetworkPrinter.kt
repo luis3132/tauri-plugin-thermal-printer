@@ -14,9 +14,7 @@ class NetworkPrinter {
     private val TAG = "NetworkPrinter"
 
     fun printRawData(identifier: String, data: ByteArray) {
-        val host = identifier.substringBeforeLast(':')
-        val port = identifier.substringAfterLast(':').toIntOrNull()
-            ?: throw IllegalArgumentException("Invalid network identifier: $identifier")
+        val (host, port) = PrinterIdentifier.parseNetwork(identifier)
 
         Log.d(TAG, "Connecting to $host:$port (${data.size} bytes)")
         Socket().use { socket ->

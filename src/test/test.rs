@@ -624,8 +624,7 @@ fn image_is_split_into_raster_bands() {
     let img =
         image::DynamicImage::ImageLuma8(image::ImageBuffer::from_pixel(16, 50, image::Luma([0u8])));
     let mut png = std::io::Cursor::new(Vec::new());
-    img.write_to(&mut png, image::ImageOutputFormat::Png)
-        .unwrap();
+    img.write_to(&mut png, image::ImageFormat::Png).unwrap();
 
     let out = gen(vec![PrintSections::Image(Image {
         data: general_purpose::STANDARD.encode(png.into_inner()),

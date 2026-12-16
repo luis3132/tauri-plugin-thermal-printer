@@ -23,8 +23,7 @@ final class BLEPrinter: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
   private var finished = false
 
   func printRawData(identifier: String, data: Data, completion: @escaping (Error?) -> Void) {
-    let uuidString = String(identifier.dropFirst("BLE:".count))
-    guard let uuid = UUID(uuidString: uuidString) else {
+    guard let uuid = PrinterIdentifier.bleUUID(identifier) else {
       completion(Self.error("Invalid BLE identifier: \(identifier)"))
       return
     }
@@ -147,15 +146,7 @@ final class BLEPrinter: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
 
   private func startWriting(_ peripheral: CBPeripheral, _ characteristic: CBCharacteristic) {
     let mtu = peripheral.maximumWriteValueLength(for: writeType)
-    let chunkSize = max(20, min(mtu, 180))
-
-    chunks = []
-    var offset = 0
-    while offset < payload.count {
-      let end = min(offset + chunkSize, payload.count)
-      chunks.append(payload.subdata(in: offset..<end))
-      offset = end
-    }
+    chunks = BLEChunking.chunks(of: payload, size: BLEChunking.chunkSize(maximumWriteLength: mtu))
 
     writeNext(peripheral, characteristic)
   }
