@@ -65,7 +65,8 @@ class ThermalPrinterPlugin: Plugin {
 
     let identifier = args.identifier
 
-    if identifier.hasPrefix("BLE:") {
+    switch PrinterIdentifier.route(identifier) {
+    case .ble:
       let printer = BLEPrinter()
       self.blePrinter = printer
       printer.printRawData(identifier: identifier, data: data) { error in
@@ -75,7 +76,7 @@ class ThermalPrinterPlugin: Plugin {
           invoke.resolve()
         }
       }
-    } else if identifier.contains(":") {
+    case .network:
       let printer = NetworkPrinter()
       self.networkPrinter = printer
       printer.printRawData(identifier: identifier, data: data) { error in
@@ -85,7 +86,7 @@ class ThermalPrinterPlugin: Plugin {
           invoke.resolve()
         }
       }
-    } else {
+    case nil:
       invoke.reject("Unrecognized printer identifier: \(identifier)")
     }
   }

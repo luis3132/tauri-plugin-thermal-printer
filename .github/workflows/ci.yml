@@ -90,8 +90,8 @@ jobs:
 
       # AGP/Kotlin versions come from android/settings.gradle (standalone
       # builds only; inside an app, the app's versions are used).
-      - name: Build Android library
-        run: gradle -p android -Pandroid.useAndroidX=true assembleDebug assembleRelease
+      - name: Build Android library and run unit tests
+        run: gradle -p android -Pandroid.useAndroidX=true testDebugUnitTest assembleDebug assembleRelease
 
   # iOS: check the Rust crate for the iOS target. On macOS the build script
   # also builds the plugin's Swift package, so this compiles ios/Sources too.
@@ -110,6 +110,17 @@ jobs:
 
       - name: Clippy (aarch64-apple-ios)
         run: cargo clippy --target aarch64-apple-ios -- -D warnings
+
+      # The Swift package imports UIKit through Tauri, so its tests run on an iOS
+      # simulator. Needs .tauri/tauri-api, which the clippy step above creates.
+      - name: Swift tests (iOS simulator)
+        working-directory: ios
+        run: |
+          xcodebuild -list -json > schemes.json
+          SCHEME=$(python3 -c "import json; s=json.load(open('schemes.json'))['workspace']['schemes']; print(next((x for x in s if x.endswith('-Package')), s[0]))")
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k, v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          echo "Scheme: $SCHEME, simulator: $DEVICE"
+          xcodebuild test -scheme "$SCHEME" -destination "id=$DEVICE" -quiet
 
   # Guest JS: type-check and build the TypeScript bindings.
   js:

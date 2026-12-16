@@ -33,15 +33,6 @@ class Thermal_Printer_Plugin(private val activity: Activity) : Plugin(activity) 
 
     private val TAG = "ThermalPrinterPlugin"
 
-    // Formatos de identificador: MAC (Bluetooth), "VID:.../PID:..." (USB), "host:port" (Red).
-    private val macRegex = Regex("^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
-    private val networkRegex = Regex("^\\d{1,3}(\\.\\d{1,3}){3}:\\d+$")
-
-    // Cualquier cosa que no sea USB ni red se trata como Bluetooth: una MAC o el nombre
-    // de un dispositivo emparejado (se resuelve a MAC al imprimir).
-    private fun isBluetoothIdentifier(identifier: String) =
-        !identifier.startsWith("VID:") && !networkRegex.matches(identifier)
-
     // BLUETOOTH_CONNECT/SCAN solo son permisos runtime en Android 12+ (API 31).
     // En versiones anteriores el Bluetooth clásico se concede en tiempo de instalación.
     private fun needsBluetoothRuntimePermission() =
@@ -121,7 +112,7 @@ class Thermal_Printer_Plugin(private val activity: Activity) : Plugin(activity) 
 
         // Solo la ruta Bluetooth necesita permiso runtime; USB usa su propio diálogo
         // y la red no necesita ninguno.
-        if (identifier != null && isBluetoothIdentifier(identifier) &&
+        if (identifier != null && PrinterIdentifier.isBluetooth(identifier) &&
             needsBluetoothRuntimePermission()
         ) {
             Log.d(TAG, "Requesting bluetooth permissions for printing")
@@ -161,19 +152,21 @@ class Thermal_Printer_Plugin(private val activity: Activity) : Plugin(activity) 
                 Log.d(TAG, "Printing to $identifier (${bytes.size} bytes)")
 
                 val context = activity.applicationContext
-                when {
-                    identifier.startsWith("VID:") -> {
+                // Formatos: "VID:.../PID:..." (USB), "ip:puerto" (red), MAC o nombre de un
+                // dispositivo emparejado (Bluetooth; el nombre se resuelve a MAC aquí).
+                when (val target = PrinterIdentifier.route(identifier)) {
+                    is PrinterIdentifier.Target.Usb -> {
                         UsbPrinter(context).printRawData(identifier, bytes)
                     }
-                    networkRegex.matches(identifier) -> {
+                    is PrinterIdentifier.Target.Network -> {
                         NetworkPrinter().printRawData(identifier, bytes)
                     }
-                    macRegex.matches(identifier) -> {
-                        BluetoothPrinter(context).printRawData(identifier, bytes)
+                    is PrinterIdentifier.Target.BluetoothMac -> {
+                        BluetoothPrinter(context).printRawData(target.address, bytes)
                     }
-                    else -> {
+                    is PrinterIdentifier.Target.BluetoothName -> {
                         val printer = BluetoothPrinter(context)
-                        val address = printer.findBondedAddressByName(identifier)
+                        val address = printer.findBondedAddressByName(target.name)
                             ?: return@Thread invoke.reject(
                                 "Unrecognized printer identifier: $identifier " +
                                     "(use the `identifier` from list_thermal_printers)"

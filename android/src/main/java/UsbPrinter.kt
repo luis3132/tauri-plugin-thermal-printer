@@ -31,7 +31,7 @@ class UsbPrinter(private val context: Context) {
         get() = context.getSystemService(Context.USB_SERVICE) as UsbManager
 
     fun printRawData(identifier: String, data: ByteArray) {
-        val (vendorId, productId) = parseIdentifier(identifier)
+        val (vendorId, productId) = PrinterIdentifier.parseUsb(identifier)
 
         val device = usbManager.deviceList.values.firstOrNull {
             it.vendorId == vendorId && it.productId == productId
@@ -72,16 +72,6 @@ class UsbPrinter(private val context: Context) {
         } finally {
             try { connection.releaseInterface(usbInterface) } catch (_: Exception) {}
             connection.close()
-        }
-    }
-
-    private fun parseIdentifier(identifier: String): Pair<Int, Int> {
-        // Expected: "VID:1234/PID:5678"
-        try {
-            val parts = identifier.removePrefix("VID:").split("/PID:")
-            return parts[0].trim().toInt() to parts[1].trim().toInt()
-        } catch (e: Exception) {
-            throw IllegalArgumentException("Invalid USB identifier: $identifier")
         }
     }
 
