@@ -111,7 +111,7 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
 - [x] **Añadir CI** en `.github/workflows/ci.yml`:
   - `cargo clippy` y `cargo test` en Linux, Windows y macOS (sin `-D warnings` ni
     `fmt --check` hasta arreglar el punto anterior);
-  - Android: `cargo clippy` para el target y compilación del Kotlin con Gradle;
+  - Android: `cargo clippy` para el target y build de la librería con Gradle;
   - iOS: `cargo clippy` para el target, que también compila el paquete Swift;
   - `tsc --noEmit` y `bun run build` para `guest-js`.
 - [ ] **Actualizar dependencias:** `image 0.24 → 0.25`, `base64 0.21 → 0.22`

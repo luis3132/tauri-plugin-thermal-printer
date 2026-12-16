@@ -45,9 +45,10 @@ jobs:
       - name: Test
         run: cargo test
 
-  # Android: check the Rust crate for the Android target, then compile the
-  # plugin's Kotlin sources. The cargo check also copies tauri-api into
-  # android/.tauri, which the Gradle project needs.
+  # Android: check the Rust crate for the Android target, then build the
+  # plugin's Android library. The cargo check also copies tauri-api (from the
+  # latest tauri, since Cargo.lock is not committed) into android/.tauri,
+  # which the Gradle project needs.
   android:
     name: Android
     runs-on: ubuntu-latest
@@ -64,7 +65,6 @@ jobs:
       - name: Clippy (aarch64-linux-android)
         run: cargo clippy --target aarch64-linux-android
 
-      # JDK 21: the android-36 platform classes need it to be read.
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -77,12 +77,10 @@ jobs:
         with:
           gradle-version: 8.14.3
 
-      # Only the Kotlin compilation: a full `assemble` of the standalone plugin
-      # fails because android/settings.gradle pins AGP 8.0.2, whose aapt2
-      # cannot read the compileSdk 36 platform. Inside an app, the app's AGP
-      # is used instead.
-      - name: Compile Kotlin
-        run: gradle -p android -Pandroid.useAndroidX=true compileDebugKotlin compileReleaseKotlin
+      # AGP/Kotlin versions come from android/settings.gradle (standalone
+      # builds only; inside an app, the app's versions are used).
+      - name: Build Android library
+        run: gradle -p android -Pandroid.useAndroidX=true assembleDebug assembleRelease
 
   # iOS: check the Rust crate for the iOS target. On macOS the build script
   # also builds the plugin's Swift package, so this compiles ios/Sources too.
