@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.6] - 2026-12-16
+
 No changes to the public API or to how printing behaves.
 
 ### Changed
@@ -35,7 +37,8 @@ No changes to the public API or to how printing behaves.
 
 - GitHub Actions CI: rustfmt, clippy (`-D warnings`) and tests on Linux, Windows
   and macOS; Android library build; iOS check (including the Swift package); JS
-  type-check and build.
+  type-check and build. It also runs on release tags and checks that the tag
+  matches the version in `Cargo.toml` and `package.json`.
 - `cargo fmt` across the crate and all clippy warnings fixed.
 - `android/.gradle/` and `android/local.properties` are no longer tracked.
 - Native unit tests for Android (Kotlin) and iOS (Swift).
@@ -89,7 +92,8 @@ No changes to the public API or to how printing behaves.
 
 Earlier versions are listed in the git history.
 
-[Unreleased]: https://github.com/luis3132/tauri-plugin-thermal-printer/compare/2.1.5...HEAD
+[Unreleased]: https://github.com/luis3132/tauri-plugin-thermal-printer/compare/2.1.6...HEAD
+[2.1.6]: https://github.com/luis3132/tauri-plugin-thermal-printer/compare/2.1.5...2.1.6
 [2.1.5]: https://github.com/luis3132/tauri-plugin-thermal-printer/compare/2.1.4...2.1.5
 [2.1.4]: https://github.com/luis3132/tauri-plugin-thermal-printer/compare/2.1.2...2.1.4
 [2.1.2]: https://github.com/luis3132/tauri-plugin-thermal-printer/compare/2.1.0...2.1.2
