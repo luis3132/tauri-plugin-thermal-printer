@@ -12,6 +12,7 @@ mod mobile;
 
 mod commands;
 mod commands_esc_pos;
+#[cfg(desktop)]
 mod desktop_printers;
 mod error;
 mod models;

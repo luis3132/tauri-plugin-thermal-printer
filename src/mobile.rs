@@ -10,14 +10,6 @@ use crate::models::*;
 use crate::process::process_print::ProcessPrint;
 use crate::process::process_print_test::TestPrinter;
 
-pub const OS_NAME: &str = std::env::consts::OS;
-
-/// Whether the current mobile target has a native plugin implementation
-/// (Android via Kotlin, iOS via Swift).
-fn is_supported_mobile() -> bool {
-    OS_NAME == "android" || OS_NAME == "ios"
-}
-
 #[derive(Debug, serde::Deserialize)]
 pub struct PrintersResponse {
     pub printers: Vec<PrinterInfo>,
@@ -52,51 +44,33 @@ pub struct ThermalPrinter<R: Runtime>(PluginHandle<R>);
 
 impl<R: Runtime> ThermalPrinter<R> {
     pub fn list_thermal_printers(&self) -> Result<Vec<PrinterInfo>> {
-        if is_supported_mobile() {
-            log::debug!("Listing thermal printers");
-            let response: PrintersResponse =
-                self.0.run_mobile_plugin("list_thermal_printers", ())?;
-            Ok(response.printers)
-        } else {
-            Err(Error::UnsupportedPlatform)
-        }
+        log::debug!("Listing thermal printers");
+        let response: PrintersResponse = self.0.run_mobile_plugin("list_thermal_printers", ())?;
+        Ok(response.printers)
     }
 
     pub fn print_thermal_printer(&self, print_job_request: PrintJobRequest) -> Result<()> {
-        if is_supported_mobile() {
-            let identifier = print_job_request.printer.clone();
-            let data = ProcessPrint::new()
-                .generate_document(&print_job_request)
-                .map_err(|e| Error::Io(std::io::Error::new(std::io::ErrorKind::InvalidInput, e)))?;
-            let _: () = self.0.run_mobile_plugin(
-                "print_raw_data",
-                PrintRawRequest {
-                    identifier,
-                    data: STANDARD.encode(&data),
-                },
-            )?;
-            Ok(())
-        } else {
-            Err(Error::UnsupportedPlatform)
-        }
+        let data = ProcessPrint::new()
+            .generate_document(&print_job_request)
+            .map_err(|e| Error::Io(std::io::Error::new(std::io::ErrorKind::InvalidInput, e)))?;
+        self.print_raw_data(print_job_request.printer, &data)
     }
 
     pub fn test_thermal_printer(&self, print_job_request: TestPrintRequest) -> Result<()> {
-        if is_supported_mobile() {
-            let identifier = print_job_request.printer_info.printer.clone();
-            let data = TestPrinter::new()
-                .generate_test_document(&print_job_request)
-                .map_err(|e| Error::Io(std::io::Error::new(std::io::ErrorKind::InvalidInput, e)))?;
-            let _: () = self.0.run_mobile_plugin(
-                "print_raw_data",
-                PrintRawRequest {
-                    identifier,
-                    data: STANDARD.encode(&data),
-                },
-            )?;
-            Ok(())
-        } else {
-            Err(Error::UnsupportedPlatform)
-        }
+        let data = TestPrinter::new()
+            .generate_test_document(&print_job_request)
+            .map_err(|e| Error::Io(std::io::Error::new(std::io::ErrorKind::InvalidInput, e)))?;
+        self.print_raw_data(print_job_request.printer_info.printer, &data)
+    }
+
+    fn print_raw_data(&self, identifier: String, data: &[u8]) -> Result<()> {
+        let _: () = self.0.run_mobile_plugin(
+            "print_raw_data",
+            PrintRawRequest {
+                identifier,
+                data: STANDARD.encode(data),
+            },
+        )?;
+        Ok(())
     }
 }
