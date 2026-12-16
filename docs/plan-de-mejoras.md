@@ -102,7 +102,7 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
   - el struct `PowerShellPrinter` en `windows.rs`;
   - `is_supported_mobile()` en `mobile.rs` (siempre es `true` en `cfg(mobile)`);
   - el método comentado `get_command_bit_image` en `image_code.rs`.
-- [ ] **Android `build.gradle.kts`:** quitar `material` y `appcompat`, que una
+- [x] **Android `build.gradle.kts`:** quitar `material` y `appcompat`, que una
   librería sin interfaz no necesita.
 - [ ] **Arreglar los avisos de clippy** (`module_inception`, `div_ceil`,
   `io::Error::other`, `RangeInclusive::contains`, etc.).
