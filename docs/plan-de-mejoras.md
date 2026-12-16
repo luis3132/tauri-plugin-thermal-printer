@@ -114,11 +114,14 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
   - Android: `cargo clippy` para el target y build de la librería con Gradle;
   - iOS: `cargo clippy` para el target, que también compila el paquete Swift;
   - `tsc --noEmit` y `bun run build` para `guest-js`.
-- [ ] **Actualizar dependencias:** `image 0.24 → 0.25`, `base64 0.21 → 0.22`
-  (revisar los cambios de API de `image`).
-- [ ] **Añadir `CHANGELOG.md`** empezando por 2.1.5.
-- [ ] **Tests nativos:** sustituir las plantillas de Kotlin y Swift por tests
-  reales (parseo de identificadores, troceado de datos, cálculo de timeouts).
+- [x] **Actualizar dependencias:** `image` 0.25, `base64` 0.23, `kamadak-exif` 0.6,
+  TypeScript 6, rollup y acciones del CI. Los mínimos hacia las apps (`tauri` 2.9.5,
+  `@tauri-apps/api` 2.10.1, `core-ktx` 1.13.1) no se suben a propósito, para no
+  obligar a las apps a actualizarse. `rust-version` pasa a 1.88.
+- [x] **Añadir `CHANGELOG.md`** empezando por 2.1.0.
+- [x] **Tests nativos:** la lógica pura (identificadores, rutas, troceado BLE,
+  timeouts Bluetooth) se movió a `PrinterIdentifier.kt` / `PrinterIdentifier.swift`
+  y tiene tests; el CI los corre (JUnit en Gradle, XCTest en un simulador iOS).
 
 ---
 
