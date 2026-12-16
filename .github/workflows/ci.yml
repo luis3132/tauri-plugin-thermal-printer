@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Desktop: build, lint and test the Rust crate on every desktop OS.
+  rust:
+    name: Rust (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev \
+            libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      # TODO: add `-- -D warnings` once the existing clippy warnings are fixed
+      # (phase 2 of docs/plan-de-mejoras.md).
+      - name: Clippy
+        run: cargo clippy --all-targets
+
+      - name: Test
+        run: cargo test
+
+  # Android: check the Rust crate for the Android target, then compile the
+  # plugin's Kotlin sources. The cargo check also copies tauri-api into
+  # android/.tauri, which the Gradle project needs.
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Clippy (aarch64-linux-android)
+        run: cargo clippy --target aarch64-linux-android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install Android SDK platform
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+
+      # Only the Kotlin compilation: a full `assemble` of the standalone plugin
+      # fails because android/settings.gradle pins AGP 8.0.2, whose aapt2
+      # cannot read the compileSdk 36 platform. Inside an app, the app's AGP
+      # is used instead.
+      - name: Compile Kotlin
+        run: gradle -p android -Pandroid.useAndroidX=true compileDebugKotlin compileReleaseKotlin
+
+  # iOS: check the Rust crate for the iOS target. On macOS the build script
+  # also builds the plugin's Swift package, so this compiles ios/Sources too.
+  ios:
+    name: iOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Clippy (aarch64-apple-ios)
+        run: cargo clippy --target aarch64-apple-ios
+
+  # Guest JS: type-check and build the TypeScript bindings.
+  js:
+    name: JS bindings
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Type-check
+        run: bunx tsc --noEmit -p .
+
+      - name: Build
+        run: bun run build
