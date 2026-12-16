@@ -93,10 +93,10 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
 
 ## Fase 2 — Higiene del repo (patch, sin cambios de API)
 
-- [ ] **Sacar de git `android/.gradle/` y `android/local.properties`.**
+- [x] **Sacar de git `android/.gradle/` y `android/local.properties`.**
   `local.properties` contiene una ruta local y el propio archivo dice que no se
   debe commitear. Hacer `git rm -r --cached` y añadirlos a `android/.gitignore`.
-- [ ] **Quitar la dependencia `printers = "2.2.1"`** (`Cargo.toml:29,32`): no se usa
+- [x] **Quitar la dependencia `printers = "2.2.1"`** (`Cargo.toml:29,32`): no se usa
   en ninguna parte.
 - [x] **Borrar código muerto:**
   - el struct `PowerShellPrinter` en `windows.rs`;
