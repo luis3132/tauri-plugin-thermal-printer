@@ -105,12 +105,15 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
 - [x] **Android `build.gradle.kts`:** quitar `material` y `appcompat`, que una
   librería sin interfaz no necesita.
 - [ ] **Arreglar los avisos de clippy** (`module_inception`, `div_ceil`,
-  `io::Error::other`, `RangeInclusive::contains`, etc.).
-- [ ] **Añadir CI** en `.github/workflows/ci.yml`:
-  - `cargo fmt --check`, `cargo clippy -- -D warnings` y `cargo test` en
-    Linux, Windows y macOS;
-  - build de la librería Android;
-  - `bun run build` / `tsc --noEmit` para `guest-js`.
+  `io::Error::other`, `RangeInclusive::contains`, etc.) y pasar `cargo fmt` a todo
+  el crate. Al terminar, endurecer el CI: `cargo clippy -- -D warnings` y
+  `cargo fmt --check`.
+- [x] **Añadir CI** en `.github/workflows/ci.yml`:
+  - `cargo clippy` y `cargo test` en Linux, Windows y macOS (sin `-D warnings` ni
+    `fmt --check` hasta arreglar el punto anterior);
+  - Android: `cargo clippy` para el target y build de la librería con Gradle;
+  - iOS: `cargo clippy` para el target, que también compila el paquete Swift;
+  - `tsc --noEmit` y `bun run build` para `guest-js`.
 - [ ] **Actualizar dependencias:** `image 0.24 → 0.25`, `base64 0.21 → 0.22`
   (revisar los cambios de API de `image`).
 - [ ] **Añadir `CHANGELOG.md`** empezando por 2.1.5.
