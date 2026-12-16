@@ -1,4 +1,3 @@
-use serde::Deserialize;
 use std::ffi::OsStr;
 use std::os::windows::ffi::OsStrExt;
 use std::ptr;
@@ -11,45 +10,6 @@ use winapi::um::winspool::{
 };
 
 use crate::PrinterInfo;
-
-// Struct intermedia para deserializar el JSON de PowerShell
-#[allow(non_snake_case)]
-#[derive(Debug, Deserialize)]
-struct PowerShellPrinter {
-    Name: String,
-    PortName: String,
-    PrinterStatus: u32,
-    InterfaceType: Option<String>,
-}
-
-impl From<PowerShellPrinter> for PrinterInfo {
-    fn from(ps_printer: PowerShellPrinter) -> Self {
-        // Usar InterfaceType si está disponible, sino parsear del PortName
-        let interface_type = ps_printer
-            .InterfaceType
-            .unwrap_or_else(|| get_interface_type(&ps_printer.PortName));
-
-        // Mapear el status numérico a string
-        let status = match ps_printer.PrinterStatus {
-            0 => "Other",
-            1 => "Unknown",
-            2 => "Idle",
-            3 => "Printing",
-            4 => "Warmup",
-            5 => "Stopped",
-            6 => "Offline",
-            _ => "Unknown",
-        }
-        .to_string();
-
-        PrinterInfo {
-            name: ps_printer.Name,
-            interface_type,
-            identifier: ps_printer.PortName,
-            status,
-        }
-    }
-}
 
 fn get_interface_type(port_name: &str) -> String {
     if port_name.starts_with("IP_") || port_name.contains(':') || port_name.starts_with("WSD") {

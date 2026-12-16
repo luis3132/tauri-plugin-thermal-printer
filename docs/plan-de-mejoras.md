@@ -98,7 +98,7 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
   debe commitear. Hacer `git rm -r --cached` y añadirlos a `android/.gitignore`.
 - [ ] **Quitar la dependencia `printers = "2.2.1"`** (`Cargo.toml:29,32`): no se usa
   en ninguna parte.
-- [ ] **Borrar código muerto:**
+- [x] **Borrar código muerto:**
   - el struct `PowerShellPrinter` en `windows.rs`;
   - `is_supported_mobile()` en `mobile.rs` (siempre es `true` en `cfg(mobile)`);
   - el método comentado `get_command_bit_image` en `image_code.rs`.
