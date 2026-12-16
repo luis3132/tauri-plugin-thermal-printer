@@ -64,10 +64,11 @@ jobs:
       - name: Clippy (aarch64-linux-android)
         run: cargo clippy --target aarch64-linux-android
 
-      - uses: actions/setup-java@v4
+      # JDK 21: the android-36 platform classes need it to be read.
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
 
       - name: Install Android SDK platform
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36"
