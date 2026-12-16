@@ -12,11 +12,11 @@ pub enum BarcodeType {
     Code128 = 73, // CODE128
     // NOTA: las variantes GS1 (74-78) requieren soporte de firmware; no todas
     // las impresoras las implementan.
-    Gs1128 = 74,             // GS1-128 (EAN-128) — CODE128 con FNC1
-    Gs1DatabarOmni = 75,     // GS1 DataBar Omnidirectional
+    Gs1128 = 74,              // GS1-128 (EAN-128) — CODE128 con FNC1
+    Gs1DatabarOmni = 75,      // GS1 DataBar Omnidirectional
     Gs1DatabarTruncated = 76, // GS1 DataBar Truncated
-    Gs1DatabarLimited = 77,  // GS1 DataBar Limited
-    Gs1DatabarExpanded = 78, // GS1 DataBar Expanded
+    Gs1DatabarLimited = 77,   // GS1 DataBar Limited
+    Gs1DatabarExpanded = 78,  // GS1 DataBar Expanded
 }
 
 impl BarcodeType {

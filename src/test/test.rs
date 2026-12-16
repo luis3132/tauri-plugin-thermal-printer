@@ -43,20 +43,27 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
 }
 
 fn count(haystack: &[u8], needle: &[u8]) -> usize {
-    haystack.windows(needle.len()).filter(|w| *w == needle).count()
+    haystack
+        .windows(needle.len())
+        .filter(|w| *w == needle)
+        .count()
 }
 
 // ─── New print sections (Tier 1 / Tier 2) ───────────────────────────────────
 
 #[test]
 fn line_spacing_with_value_emits_esc_3() {
-    let out = gen(vec![PrintSections::LineSpacing(LineSpacing { value: Some(30) })]);
+    let out = gen(vec![PrintSections::LineSpacing(LineSpacing {
+        value: Some(30),
+    })]);
     assert!(contains(&out, &[0x1B, 0x33, 30]));
 }
 
 #[test]
 fn line_spacing_none_resets_with_esc_2() {
-    let out = gen(vec![PrintSections::LineSpacing(LineSpacing { value: None })]);
+    let out = gen(vec![PrintSections::LineSpacing(LineSpacing {
+        value: None,
+    })]);
     assert!(contains(&out, &[0x1B, 0x32]));
 }
 
@@ -83,9 +90,10 @@ fn tab_stops_emit_esc_d_terminated_by_nul() {
 
 #[test]
 fn tab_stops_empty_is_rejected() {
-    let result = ProcessPrint::new().generate_document(&job(vec![PrintSections::TabStops(
-        TabStops { positions: vec![] },
-    )]));
+    let result =
+        ProcessPrint::new().generate_document(&job(vec![PrintSections::TabStops(TabStops {
+            positions: vec![],
+        })]));
     assert!(result.is_err());
 }
 
@@ -98,7 +106,9 @@ fn left_margin_emits_gs_l() {
 #[test]
 fn print_area_width_emits_gs_w_little_endian() {
     // 512 = 0x0200 -> nL = 0x00, nH = 0x02
-    let out = gen(vec![PrintSections::PrintAreaWidth(PrintAreaWidth { value: 512 })]);
+    let out = gen(vec![PrintSections::PrintAreaWidth(PrintAreaWidth {
+        value: 512,
+    })]);
     assert!(contains(&out, &[0x1D, 0x57, 0x00, 0x02]));
 }
 
@@ -144,12 +154,26 @@ fn reset_reinitializes_and_reapplies_code_page() {
     let out = gen(vec![PrintSections::GlobalStyles(styles)]);
 
     // One ESC @ at document start + one from the reset section.
-    assert_eq!(count(&out, &[0x1B, 0x40]), 2, "expected two ESC @ (init + reset)");
+    assert_eq!(
+        count(&out, &[0x1B, 0x40]),
+        2,
+        "expected two ESC @ (init + reset)"
+    );
     // Code page (ESC t) re-applied after the reset.
-    assert_eq!(count(&out, &[0x1B, 0x74]), 2, "expected code page re-applied after reset");
+    assert_eq!(
+        count(&out, &[0x1B, 0x74]),
+        2,
+        "expected code page re-applied after reset"
+    );
     // Ignored style fields must NOT have emitted their commands.
-    assert!(!contains(&out, &[0x1B, 0x45, 0x01]), "bold must be ignored on reset");
-    assert!(!contains(&out, &[0x1B, 0x47, 0x01]), "double_strike must be ignored on reset");
+    assert!(
+        !contains(&out, &[0x1B, 0x45, 0x01]),
+        "bold must be ignored on reset"
+    );
+    assert!(
+        !contains(&out, &[0x1B, 0x47, 0x01]),
+        "double_strike must be ignored on reset"
+    );
 }
 
 // ─── Document skeleton ───────────────────────────────────────────────────────
@@ -185,7 +209,10 @@ fn title_forces_double_size_and_center() {
         text: "Hi".to_string(),
         styles: None,
     })]);
-    assert!(contains(&out, &[0x1B, 0x21, 0x30]), "double size (ESC ! 0x30)");
+    assert!(
+        contains(&out, &[0x1B, 0x21, 0x30]),
+        "double size (ESC ! 0x30)"
+    );
     assert!(contains(&out, &[0x1B, 0x61, 0x01]), "center (ESC a 1)");
     assert!(contains(&out, b"Hi"));
 }
@@ -196,7 +223,10 @@ fn subtitle_forces_double_height_and_bold() {
         text: "Sub".to_string(),
         styles: None,
     })]);
-    assert!(contains(&out, &[0x1B, 0x21, 0x10]), "double height (ESC ! 0x10)");
+    assert!(
+        contains(&out, &[0x1B, 0x21, 0x10]),
+        "double height (ESC ! 0x10)"
+    );
     assert!(contains(&out, &[0x1B, 0x45, 0x01]), "bold (ESC E 1)");
     assert!(contains(&out, b"Sub"));
 }
@@ -221,23 +251,119 @@ fn line_repeats_character_across_width() {
 #[test]
 fn global_styles_emit_expected_commands() {
     let cases: &[(GlobalStyles, &[u8], &str)] = &[
-        (GlobalStyles { bold: Some(true), ..Default::default() }, &[0x1B, 0x45, 0x01], "bold"),
-        (GlobalStyles { underline: Some(true), ..Default::default() }, &[0x1B, 0x2D, 0x01], "underline"),
-        (GlobalStyles { italic: Some(true), ..Default::default() }, &[0x1B, 0x34], "italic"),
-        (GlobalStyles { invert: Some(true), ..Default::default() }, &[0x1D, 0x42, 0x01], "invert"),
-        (GlobalStyles { rotate: Some(true), ..Default::default() }, &[0x1B, 0x56, 0x01], "rotate"),
-        (GlobalStyles { upside_down: Some(true), ..Default::default() }, &[0x1B, 0x7B, 0x01], "upside_down"),
-        (GlobalStyles { font: Some("B".into()), ..Default::default() }, &[0x1B, 0x4D, 0x01], "font B"),
-        (GlobalStyles { font: Some("C".into()), ..Default::default() }, &[0x1B, 0x4D, 0x02], "font C"),
-        (GlobalStyles { align: Some("center".into()), ..Default::default() }, &[0x1B, 0x61, 0x01], "align center"),
-        (GlobalStyles { align: Some("right".into()), ..Default::default() }, &[0x1B, 0x61, 0x02], "align right"),
-        (GlobalStyles { size: Some("width".into()), ..Default::default() }, &[0x1B, 0x21, 0x20], "double width"),
-        (GlobalStyles { size: Some("height".into()), ..Default::default() }, &[0x1B, 0x21, 0x10], "double height"),
-        (GlobalStyles { size: Some("double".into()), ..Default::default() }, &[0x1B, 0x21, 0x30], "double size"),
+        (
+            GlobalStyles {
+                bold: Some(true),
+                ..Default::default()
+            },
+            &[0x1B, 0x45, 0x01],
+            "bold",
+        ),
+        (
+            GlobalStyles {
+                underline: Some(true),
+                ..Default::default()
+            },
+            &[0x1B, 0x2D, 0x01],
+            "underline",
+        ),
+        (
+            GlobalStyles {
+                italic: Some(true),
+                ..Default::default()
+            },
+            &[0x1B, 0x34],
+            "italic",
+        ),
+        (
+            GlobalStyles {
+                invert: Some(true),
+                ..Default::default()
+            },
+            &[0x1D, 0x42, 0x01],
+            "invert",
+        ),
+        (
+            GlobalStyles {
+                rotate: Some(true),
+                ..Default::default()
+            },
+            &[0x1B, 0x56, 0x01],
+            "rotate",
+        ),
+        (
+            GlobalStyles {
+                upside_down: Some(true),
+                ..Default::default()
+            },
+            &[0x1B, 0x7B, 0x01],
+            "upside_down",
+        ),
+        (
+            GlobalStyles {
+                font: Some("B".into()),
+                ..Default::default()
+            },
+            &[0x1B, 0x4D, 0x01],
+            "font B",
+        ),
+        (
+            GlobalStyles {
+                font: Some("C".into()),
+                ..Default::default()
+            },
+            &[0x1B, 0x4D, 0x02],
+            "font C",
+        ),
+        (
+            GlobalStyles {
+                align: Some("center".into()),
+                ..Default::default()
+            },
+            &[0x1B, 0x61, 0x01],
+            "align center",
+        ),
+        (
+            GlobalStyles {
+                align: Some("right".into()),
+                ..Default::default()
+            },
+            &[0x1B, 0x61, 0x02],
+            "align right",
+        ),
+        (
+            GlobalStyles {
+                size: Some("width".into()),
+                ..Default::default()
+            },
+            &[0x1B, 0x21, 0x20],
+            "double width",
+        ),
+        (
+            GlobalStyles {
+                size: Some("height".into()),
+                ..Default::default()
+            },
+            &[0x1B, 0x21, 0x10],
+            "double height",
+        ),
+        (
+            GlobalStyles {
+                size: Some("double".into()),
+                ..Default::default()
+            },
+            &[0x1B, 0x21, 0x30],
+            "double size",
+        ),
     ];
     for (style, expected, label) in cases {
         let out = gen(vec![styled(style.clone())]);
-        assert!(contains(&out, expected), "{} should emit {:02X?}", label, expected);
+        assert!(
+            contains(&out, expected),
+            "{} should emit {:02X?}",
+            label,
+            expected
+        );
     }
 }
 
@@ -245,32 +371,56 @@ fn global_styles_emit_expected_commands() {
 
 #[test]
 fn feed_variants() {
-    let lines = gen(vec![PrintSections::Feed(Feed { feed_type: "lines".into(), value: 3 })]);
+    let lines = gen(vec![PrintSections::Feed(Feed {
+        feed_type: "lines".into(),
+        value: 3,
+    })]);
     assert!(contains(&lines, &[0x1B, 0x64, 3]), "ESC d n");
 
-    let dots = gen(vec![PrintSections::Feed(Feed { feed_type: "dots".into(), value: 50 })]);
+    let dots = gen(vec![PrintSections::Feed(Feed {
+        feed_type: "dots".into(),
+        value: 50,
+    })]);
     assert!(contains(&dots, &[0x1B, 0x4A, 50]), "ESC J n");
 
-    let lf = gen(vec![PrintSections::Feed(Feed { feed_type: "line_feed".into(), value: 2 })]);
+    let lf = gen(vec![PrintSections::Feed(Feed {
+        feed_type: "line_feed".into(),
+        value: 2,
+    })]);
     assert!(contains(&lf, &[0x0A, 0x0A]), "raw LFs");
 }
 
 #[test]
 fn cut_full_and_partial() {
-    let full = gen(vec![PrintSections::Cut(Cut { mode: "full".into(), feed: 3 })]);
+    let full = gen(vec![PrintSections::Cut(Cut {
+        mode: "full".into(),
+        feed: 3,
+    })]);
     assert!(contains(&full, &[0x1D, 0x56, 66, 3]), "GS V 66 (full)");
 
-    let partial = gen(vec![PrintSections::Cut(Cut { mode: "partial".into(), feed: 0 })]);
-    assert!(contains(&partial, &[0x1D, 0x56, 65, 0]), "GS V 65 (partial)");
+    let partial = gen(vec![PrintSections::Cut(Cut {
+        mode: "partial".into(),
+        feed: 0,
+    })]);
+    assert!(
+        contains(&partial, &[0x1D, 0x56, 65, 0]),
+        "GS V 65 (partial)"
+    );
 }
 
 #[test]
 fn drawer_pins() {
     // pulse_time 100 -> 50 units (2ms steps).
-    let pin2 = gen(vec![PrintSections::Drawer(Drawer { pin: 2, pulse_time: 100 })]);
+    let pin2 = gen(vec![PrintSections::Drawer(Drawer {
+        pin: 2,
+        pulse_time: 100,
+    })]);
     assert!(contains(&pin2, &[0x1B, 0x70, 0x00, 50, 50]), "ESC p 0");
 
-    let pin5 = gen(vec![PrintSections::Drawer(Drawer { pin: 5, pulse_time: 100 })]);
+    let pin5 = gen(vec![PrintSections::Drawer(Drawer {
+        pin: 5,
+        pulse_time: 100,
+    })]);
     assert!(contains(&pin5, &[0x1B, 0x70, 0x01, 50, 50]), "ESC p 1");
 }
 
@@ -285,7 +435,10 @@ fn qr_uses_gs_paren_k_with_cn_49() {
         model: 2,
         align: None,
     })]);
-    assert!(contains(&out, &[0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31]), "QR model fn (cn=49)");
+    assert!(
+        contains(&out, &[0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31]),
+        "QR model fn (cn=49)"
+    );
 }
 
 #[test]
@@ -344,7 +497,10 @@ fn gs1_databar_variants_use_gs_k_m_75_to_78() {
         text_position: "below".into(),
         align: None,
     })]);
-    assert!(contains(&out, &[0x1D, 0x6B, 78]), "GS k m=78 (GS1 DataBar Expanded)");
+    assert!(
+        contains(&out, &[0x1D, 0x6B, 78]),
+        "GS k m=78 (GS1 DataBar Expanded)"
+    );
 }
 
 #[test]
@@ -354,7 +510,10 @@ fn data_matrix_uses_gs_paren_k_with_cn_54() {
         size: 5,
     })]);
     // cn = 54 (0x36) es el valor estándar de DataMatrix (cn=50 es MaxiCode)
-    assert!(contains(&out, &[0x1D, 0x28, 0x6B, 0x03, 0x00, 0x36]), "DataMatrix (cn=54)");
+    assert!(
+        contains(&out, &[0x1D, 0x28, 0x6B, 0x03, 0x00, 0x36]),
+        "DataMatrix (cn=54)"
+    );
 }
 
 #[test]
@@ -367,7 +526,10 @@ fn pdf417_uses_gs_paren_k_with_cn_48() {
         height: 5,
         error_correction: 2,
     })]);
-    assert!(contains(&out, &[0x1D, 0x28, 0x6B, 0x03, 0x00, 0x30]), "PDF417 (cn=48)");
+    assert!(
+        contains(&out, &[0x1D, 0x28, 0x6B, 0x03, 0x00, 0x30]),
+        "PDF417 (cn=48)"
+    );
 }
 
 #[test]
@@ -381,7 +543,10 @@ fn aztec_uses_gs_paren_k_with_cn_53() {
         align: None,
     })]);
     // cn = 53 (0x35)
-    assert!(contains(&out, &[0x1D, 0x28, 0x6B, 0x03, 0x00, 0x35]), "Aztec (cn=53)");
+    assert!(
+        contains(&out, &[0x1D, 0x28, 0x6B, 0x03, 0x00, 0x35]),
+        "Aztec (cn=53)"
+    );
 }
 
 #[test]
@@ -393,8 +558,14 @@ fn gs1_databar_2d_uses_gs_paren_k_with_cn_51() {
         align: None,
     })]);
     // cn = 51 (0x33); store fn 80 con m=73 (Stacked Omnidirectional)
-    assert!(contains(&out, &[0x1D, 0x28, 0x6B, 0x03, 0x00, 0x33]), "GS1 DataBar 2D (cn=51)");
-    assert!(contains(&out, &[0x33, 0x50, 73]), "store m=73 (Stacked Omni)");
+    assert!(
+        contains(&out, &[0x1D, 0x28, 0x6B, 0x03, 0x00, 0x33]),
+        "GS1 DataBar 2D (cn=51)"
+    );
+    assert!(
+        contains(&out, &[0x33, 0x50, 73]),
+        "store m=73 (Stacked Omni)"
+    );
 }
 
 #[test]
@@ -405,7 +576,10 @@ fn maxicode_uses_gs_paren_k_with_cn_50() {
         align: None,
     })]);
     // cn = 50 (0x32); modo 4 -> n=0x34
-    assert!(contains(&out, &[0x1D, 0x28, 0x6B, 0x03, 0x00, 0x32]), "MaxiCode (cn=50)");
+    assert!(
+        contains(&out, &[0x1D, 0x28, 0x6B, 0x03, 0x00, 0x32]),
+        "MaxiCode (cn=50)"
+    );
     assert!(contains(&out, &[0x32, 0x43, 0x34]), "modo 4 (n=0x34)");
 }
 
@@ -418,7 +592,10 @@ fn composite_uses_gs_paren_k_with_cn_52() {
         align: None,
     })]);
     // cn = 52 (0x34)
-    assert!(contains(&out, &[0x1D, 0x28, 0x6B, 0x03, 0x00, 0x34]), "Composite (cn=52)");
+    assert!(
+        contains(&out, &[0x1D, 0x28, 0x6B, 0x03, 0x00, 0x34]),
+        "Composite (cn=52)"
+    );
 }
 
 // ─── Image & logo ────────────────────────────────────────────────────────────
@@ -444,9 +621,11 @@ fn image_is_split_into_raster_bands() {
     use base64::{engine::general_purpose, Engine as _};
 
     // Imagen negra de 16x50 → 2 bytes por fila, bandas de 24 + 24 + 2 filas.
-    let img = image::DynamicImage::ImageLuma8(image::ImageBuffer::from_pixel(16, 50, image::Luma([0u8])));
+    let img =
+        image::DynamicImage::ImageLuma8(image::ImageBuffer::from_pixel(16, 50, image::Luma([0u8])));
     let mut png = std::io::Cursor::new(Vec::new());
-    img.write_to(&mut png, image::ImageOutputFormat::Png).unwrap();
+    img.write_to(&mut png, image::ImageOutputFormat::Png)
+        .unwrap();
 
     let out = gen(vec![PrintSections::Image(Image {
         data: general_purpose::STANDARD.encode(png.into_inner()),
@@ -483,7 +662,10 @@ fn logo_emits_fs_p() {
         mode: Some("normal".into()),
         set_logo: None,
     })]);
-    assert!(contains(&out, &[0x1C, 0x70, 0x01]), "FS p n (print NV logo)");
+    assert!(
+        contains(&out, &[0x1C, 0x70, 0x01]),
+        "FS p n (print NV logo)"
+    );
 }
 
 #[test]
@@ -494,7 +676,10 @@ fn logo_defaults_key_code_when_omitted() {
         mode: None,
         set_logo: None,
     })]);
-    assert!(contains(&out, &[0x1C, 0x70, 0x01]), "FS p n con key_code por defecto");
+    assert!(
+        contains(&out, &[0x1C, 0x70, 0x01]),
+        "FS p n con key_code por defecto"
+    );
 }
 
 #[test]
@@ -517,7 +702,10 @@ fn set_logo_emits_fs_q_store() {
         "FS q n xL xH yL yH (store NV logo)"
     );
     // No debe emitir el comando de impresión de logo (FS p).
-    assert!(!contains(&out, &[0x1C, 0x70]), "set_logo no debe imprimir (sin FS p)");
+    assert!(
+        !contains(&out, &[0x1C, 0x70]),
+        "set_logo no debe imprimir (sin FS p)"
+    );
 }
 
 #[test]
@@ -540,7 +728,10 @@ fn set_logo_rejects_empty_image() {
 
 #[test]
 fn table_renders_cell_text() {
-    let cell = |s: &str| Text { text: s.to_string(), styles: None };
+    let cell = |s: &str| Text {
+        text: s.to_string(),
+        styles: None,
+    };
     let out = gen(vec![PrintSections::Table(Table {
         columns: 2,
         column_widths: None,
@@ -554,7 +745,10 @@ fn table_renders_cell_text() {
 }
 
 fn build_wrap_table(truncate: bool, word_wrap: Option<bool>) -> Table {
-    let cell = |s: &str| Text { text: s.to_string(), styles: None };
+    let cell = |s: &str| Text {
+        text: s.to_string(),
+        styles: None,
+    };
     Table {
         columns: 2,
         column_widths: Some(vec![12, 36]),
@@ -573,7 +767,10 @@ fn build_wrap_table(truncate: bool, word_wrap: Option<bool>) -> Table {
 /// partir palabras que caben en el ancho de la columna).
 #[test]
 fn table_word_wrap_keeps_words_and_wraps_below() {
-    let out = gen(vec![PrintSections::Table(build_wrap_table(false, Some(true)))]);
+    let out = gen(vec![PrintSections::Table(build_wrap_table(
+        false,
+        Some(true),
+    ))]);
     let text = String::from_utf8_lossy(&out);
     let body: Vec<&str> = text
         .lines()
@@ -585,13 +782,26 @@ fn table_word_wrap_keeps_words_and_wraps_below() {
         .collect();
 
     // La fila ocupa varias líneas: la continuación va debajo, no a la derecha.
-    assert!(body.len() >= 2, "la fila debe envolverse en varias lineas: {:?}", body);
+    assert!(
+        body.len() >= 2,
+        "la fila debe envolverse en varias lineas: {:?}",
+        body
+    );
 
     // Word-wrap: las palabras que caben en la columna NO se parten.
     assert!(text.contains("Americano"), "'Americano' no debe partirse");
-    assert!(text.contains("Extra"), "'Extra' se conserva y va debajo en col1");
-    assert!(text.contains("Descripcion"), "'Descripcion' no debe partirse");
-    assert!(text.contains("linea"), "col2 continúa debajo, palabra intacta");
+    assert!(
+        text.contains("Extra"),
+        "'Extra' se conserva y va debajo en col1"
+    );
+    assert!(
+        text.contains("Descripcion"),
+        "'Descripcion' no debe partirse"
+    );
+    assert!(
+        text.contains("linea"),
+        "col2 continúa debajo, palabra intacta"
+    );
 
     // No hay desbordamiento a la derecha: en la primera línea, la columna 1 ("Cafe")
     // se rellena hasta 12 y la columna 2 ("Descripcion") arranca justo después.
@@ -618,7 +828,11 @@ fn table_default_wrap_is_by_character() {
     let text = String::from_utf8_lossy(&out);
     // "Cafe Americano Extra" en ancho 12 se llena carácter a carácter:
     // "Cafe America" (12) y luego "no Extra". La palabra "Americano" queda partida.
-    assert!(text.contains("Cafe America"), "col1 llena a 12 chars por carácter: {:?}", text);
+    assert!(
+        text.contains("Cafe America"),
+        "col1 llena a 12 chars por carácter: {:?}",
+        text
+    );
     assert!(
         !text.contains("Americano"),
         "en modo por carácter 'Americano' se parte (no aparece intacto)"
@@ -629,15 +843,24 @@ fn table_default_wrap_is_by_character() {
 /// `word_wrap`).
 #[test]
 fn table_truncate_cuts_and_does_not_wrap_below() {
-    let out = gen(vec![PrintSections::Table(build_wrap_table(true, Some(true)))]);
+    let out = gen(vec![PrintSections::Table(build_wrap_table(
+        true,
+        Some(true),
+    ))]);
     let text = String::from_utf8_lossy(&out);
 
     // Solo hay una línea para la fila: nada continúa debajo.
     let row_lines = text.lines().filter(|l| l.contains("Cafe")).count();
     assert_eq!(row_lines, 1, "truncate: la fila debe ocupar una sola linea");
     // El contenido sobrante quedó cortado (no aparece el final de cada celda).
-    assert!(!text.contains("Extra"), "col1 truncada: 'Extra' no debe aparecer");
-    assert!(!text.contains("una linea"), "col2 truncada: el final no debe aparecer");
+    assert!(
+        !text.contains("Extra"),
+        "col1 truncada: 'Extra' no debe aparecer"
+    );
+    assert!(
+        !text.contains("una linea"),
+        "col2 truncada: el final no debe aparecer"
+    );
 }
 
 // ─── Physical test document (TestPrinter) ────────────────────────────────────
@@ -712,15 +935,24 @@ fn test_document_spacing_section_uses_new_commands() {
 #[test]
 fn test_document_positioning_section_uses_new_commands() {
     let out = gen_test(&flag_set(&["test_positioning"]));
-    assert!(contains(&out, &[0x1B, 0x44, 10, 24, 0x00]), "ESC D (tab stops)");
+    assert!(
+        contains(&out, &[0x1B, 0x44, 10, 24, 0x00]),
+        "ESC D (tab stops)"
+    );
     assert!(contains(&out, &[0x1B, 0x24, 0xC8, 0x00]), "ESC $ 200 dots");
-    assert!(contains(&out, &[0x1D, 0x4C, 60, 0x00]), "GS L (left margin)");
+    assert!(
+        contains(&out, &[0x1D, 0x4C, 60, 0x00]),
+        "GS L (left margin)"
+    );
 }
 
 #[test]
 fn test_document_beep2_uses_generic_buzzer() {
     let out = gen_test(&flag_set(&["test_beep2"]));
-    assert!(contains(&out, &[0x1B, 0x42, 2, 3]), "ESC B (generic buzzer)");
+    assert!(
+        contains(&out, &[0x1B, 0x42, 2, 3]),
+        "ESC B (generic buzzer)"
+    );
 }
 
 #[test]
@@ -762,7 +994,10 @@ fn test_document_logo_skipped_without_image() {
     let out = TestPrinter::new()
         .generate_test_document(&request)
         .expect("test document generation should succeed");
-    assert!(!contains(&out, &[0x1C, 0x71]), "sin imagen no debe emitir FS q");
+    assert!(
+        !contains(&out, &[0x1C, 0x71]),
+        "sin imagen no debe emitir FS q"
+    );
 }
 
 // ─── Configurable dump (input via TEST_SECTIONS) ─────────────────────────────

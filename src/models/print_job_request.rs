@@ -1,6 +1,6 @@
+use crate::commands_esc_pos::text::code_page::CodePage;
 use crate::models::paper_size::PaperSize;
 use crate::models::print_sections::PrintSections;
-use crate::commands_esc_pos::text::code_page::CodePage;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -104,13 +104,13 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
   - el método comentado `get_command_bit_image` en `image_code.rs`.
 - [x] **Android `build.gradle.kts`:** quitar `material` y `appcompat`, que una
   librería sin interfaz no necesita.
-- [ ] **Arreglar los avisos de clippy** (`module_inception`, `div_ceil`,
-  `io::Error::other`, `RangeInclusive::contains`, etc.) y pasar `cargo fmt` a todo
-  el crate. Al terminar, endurecer el CI: `cargo clippy -- -D warnings` y
-  `cargo fmt --check`.
+- [x] **Arreglar los avisos de clippy** (`div_ceil`, `io::Error::other`,
+  `RangeInclusive::contains`, etc.; `module_inception` queda permitido a propósito
+  porque `qr/qr.rs` es la convención del proyecto) y pasar `cargo fmt` a todo el
+  crate. El CI ya exige `cargo clippy -- -D warnings` y `cargo fmt --check`.
 - [x] **Añadir CI** en `.github/workflows/ci.yml`:
-  - `cargo clippy` y `cargo test` en Linux, Windows y macOS (sin `-D warnings` ni
-    `fmt --check` hasta arreglar el punto anterior);
+  - `cargo fmt --check`, y `cargo clippy -- -D warnings` y `cargo test` en
+    Linux, Windows y macOS;
   - Android: `cargo clippy` para el target y build de la librería con Gradle;
   - iOS: `cargo clippy` para el target, que también compila el paquete Swift;
   - `tsc --noEmit` y `bun run build` para `guest-js`.

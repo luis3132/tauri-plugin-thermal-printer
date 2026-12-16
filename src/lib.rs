@@ -1,3 +1,7 @@
+// Each code module follows a `qr/{mod.rs, qr.rs, qr_size.rs, ...}` layout, so the
+// inner module shares the outer one's name by design.
+#![allow(clippy::module_inception)]
+
 use tauri::{
     plugin::{Builder, TauriPlugin},
     Manager, Runtime,

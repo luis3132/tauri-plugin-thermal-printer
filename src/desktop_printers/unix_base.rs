@@ -105,10 +105,8 @@ pub fn print_raw_data(printer_name: &str, data: &[u8]) -> std::io::Result<()> {
 
     let status = child.wait()?;
 
-    status.success().then_some(()).ok_or_else(|| {
-        std::io::Error::new(
-            std::io::ErrorKind::Other,
-            format!("lp command failed with status: {}", status),
-        )
-    })
+    status
+        .success()
+        .then_some(())
+        .ok_or_else(|| std::io::Error::other(format!("lp command failed with status: {}", status)))
 }

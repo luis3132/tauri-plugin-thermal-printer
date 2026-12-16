@@ -96,8 +96,8 @@ impl Logo {
         let binary = ImageProcessor::process_image(&image.data, max_width, image.dithering)?;
         let (width, height) = (binary.width(), binary.height());
 
-        let x_bytes = ((width + 7) / 8) as u16;
-        let y_bytes = ((height + 7) / 8) as u16;
+        let x_bytes = width.div_ceil(8) as u16;
+        let y_bytes = height.div_ceil(8) as u16;
         if x_bytes == 0 || y_bytes == 0 {
             return Err("Logo image has no printable content".to_string());
         }

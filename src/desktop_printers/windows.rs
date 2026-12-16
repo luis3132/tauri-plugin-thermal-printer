@@ -146,7 +146,7 @@ fn wide_to_string(wide: LPWSTR) -> String {
         // WinAPI returns a string without a null terminator due to corruption.
         const MAX_STRING_LEN: usize = 4096;
         let len = (0..MAX_STRING_LEN)
-            .take_while(|&i| *wide.offset(i as isize) != 0)
+            .take_while(|&i| *wide.add(i) != 0)
             .count();
         let slice = std::slice::from_raw_parts(wide, len);
         String::from_utf16_lossy(slice)

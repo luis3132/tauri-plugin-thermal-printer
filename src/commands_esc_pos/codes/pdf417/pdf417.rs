@@ -47,7 +47,7 @@ impl PDF417 {
     /// # Arguments
     /// * `rows` - Número de filas (0 = automático, 3-90)
     pub fn set_rows(mut self, rows: u8) -> Self {
-        if rows == 0 || (rows >= 3 && rows <= 90) {
+        if rows == 0 || (3..=90).contains(&rows) {
             self.rows = rows;
         }
         self

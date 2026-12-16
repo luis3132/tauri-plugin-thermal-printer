@@ -13,6 +13,19 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  fmt:
+    name: Rustfmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Check formatting
+        run: cargo fmt --check
+
   # Desktop: build, lint and test the Rust crate on every desktop OS.
   rust:
     name: Rust (${{ matrix.os }})
@@ -37,10 +50,8 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      # TODO: add `-- -D warnings` once the existing clippy warnings are fixed
-      # (phase 2 of docs/plan-de-mejoras.md).
       - name: Clippy
-        run: cargo clippy --all-targets
+        run: cargo clippy --all-targets -- -D warnings
 
       - name: Test
         run: cargo test
@@ -63,7 +74,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: Clippy (aarch64-linux-android)
-        run: cargo clippy --target aarch64-linux-android
+        run: cargo clippy --target aarch64-linux-android -- -D warnings
 
       - uses: actions/setup-java@v5
         with:
@@ -98,7 +109,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: Clippy (aarch64-apple-ios)
-        run: cargo clippy --target aarch64-apple-ios
+        run: cargo clippy --target aarch64-apple-ios -- -D warnings
 
   # Guest JS: type-check and build the TypeScript bindings.
   js:

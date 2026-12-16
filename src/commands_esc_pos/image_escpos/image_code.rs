@@ -23,7 +23,7 @@ impl Image {
             base64_image: base64_image.to_string(),
             alignment: ImageAlignment::Center,
             mode: ImageMode::Normal,
-            max_width: max_width,
+            max_width,
             use_dithering: true,
         })
     }
@@ -64,7 +64,7 @@ impl Image {
         output.extend_from_slice(&[0x1B, 0x61, self.alignment.value()]);
 
         // Calcular ancho en bytes (múltiplo de 8)
-        let width_bytes = ((width + 7) / 8) as u16;
+        let width_bytes = width.div_ceil(8) as u16;
         let x_l = (width_bytes & 0xFF) as u8;
         let x_h = ((width_bytes >> 8) & 0xFF) as u8;
 
