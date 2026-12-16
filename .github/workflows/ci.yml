@@ -15,6 +15,25 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # Release tags only: the tag must match the version being released.
+  version:
+    name: Release version
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tag matches Cargo.toml and package.json
+        run: |
+          TAG="$GITHUB_REF_NAME"
+          CARGO=$(python3 -c "import tomllib; print(tomllib.load(open('Cargo.toml', 'rb'))['package']['version'])")
+          NPM=$(node -p "require('./package.json').version")
+          echo "Tag: $TAG, Cargo.toml: $CARGO, package.json: $NPM"
+          if [ "$TAG" != "$CARGO" ] || [ "$TAG" != "$NPM" ]; then
+            echo "::error::Tag $TAG does not match Cargo.toml ($CARGO) and package.json ($NPM)"
+            exit 1
+          fi
+
   fmt:
     name: Rustfmt
     runs-on: ubuntu-latest
