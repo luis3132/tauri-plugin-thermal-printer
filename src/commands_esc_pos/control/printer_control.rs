@@ -174,13 +174,23 @@ impl PrinterControl {
     /// Margen izquierdo (modo estándar)
     /// `GS L nL nH`
     pub fn set_left_margin(margin: u16) -> Vec<u8> {
-        vec![0x1D, 0x4C, (margin & 0xFF) as u8, ((margin >> 8) & 0xFF) as u8]
+        vec![
+            0x1D,
+            0x4C,
+            (margin & 0xFF) as u8,
+            ((margin >> 8) & 0xFF) as u8,
+        ]
     }
 
     /// Ancho del área de impresión (modo estándar)
     /// `GS W nL nH`
     pub fn set_print_area_width(width: u16) -> Vec<u8> {
-        vec![0x1D, 0x57, (width & 0xFF) as u8, ((width >> 8) & 0xFF) as u8]
+        vec![
+            0x1D,
+            0x57,
+            (width & 0xFF) as u8,
+            ((width >> 8) & 0xFF) as u8,
+        ]
     }
 
     /// Procesa sección LineSpacing

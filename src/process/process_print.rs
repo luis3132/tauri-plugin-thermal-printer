@@ -58,8 +58,6 @@ impl ProcessPrint {
         Ok(document)
     }
 
-
-
     fn process_print_section(
         &mut self,
         section: &PrintSections,

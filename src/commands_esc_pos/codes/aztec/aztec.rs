@@ -8,9 +8,9 @@ use crate::models::print_sections::{Aztec as AztecSection, GlobalStyles};
 #[derive(Debug, Clone)]
 pub struct Aztec {
     data: String,
-    mode: u8, // 0 = full range, 1 = compact
-    layers: u8, // 0 = automático, 1-32
-    size: u8, // Tamaño del módulo (2-16)
+    mode: u8,             // 0 = full range, 1 = compact
+    layers: u8,           // 0 = automático, 1-32
+    size: u8,             // Tamaño del módulo (2-16)
     error_correction: u8, // Nivel de corrección (% de la capacidad, 5-95)
 }
 
@@ -140,7 +140,10 @@ impl Aztec {
 }
 
 /// Procesa sección Aztec del modelo de impresión
-pub fn process_section(aztec: &AztecSection, current_styles: &GlobalStyles) -> Result<Vec<u8>, String> {
+pub fn process_section(
+    aztec: &AztecSection,
+    current_styles: &GlobalStyles,
+) -> Result<Vec<u8>, String> {
     if aztec.data.is_empty() {
         return Err("Aztec data cannot be empty".to_string());
     }

@@ -58,13 +58,13 @@ impl Gs1Databar2d {
         // Función 80 (0x50) - Almacenar datos en el buffer
         // m selecciona el subtipo (Stacked / Stacked Omni / Expanded Stacked)
         output.extend_from_slice(&[
-            0x1D,                     // GS
-            0x28,                     // (
-            0x6B,                     // k
-            p_l,                      // pL
-            p_h,                      // pH
-            0x33,                     // cn = 51
-            0x50,                     // fn = 80 (0x50 = almacenar)
+            0x1D,                      // GS
+            0x28,                      // (
+            0x6B,                      // k
+            p_l,                       // pL
+            p_h,                       // pH
+            0x33,                      // cn = 51
+            0x50,                      // fn = 80 (0x50 = almacenar)
             self.databar_type.value(), // m = subtipo
         ]);
         output.extend_from_slice(data_bytes); // datos

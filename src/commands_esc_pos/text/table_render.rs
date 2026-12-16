@@ -36,7 +36,9 @@ fn render_cells(
 
     for (index, cell) in row.iter().enumerate() {
         let width = column_widths.get(index).copied().unwrap_or(10).max(0) as usize;
-        rendered.push(render_cell(&cell.text, width, truncate, word_wrap, encoder)?);
+        rendered.push(render_cell(
+            &cell.text, width, truncate, word_wrap, encoder,
+        )?);
     }
 
     Ok(rendered)
