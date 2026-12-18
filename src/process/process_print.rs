@@ -88,7 +88,7 @@ impl ProcessPrint {
                     self.current_styles = GlobalStyles::default();
                     Ok(output)
                 } else {
-                    let diff = get_styles_diff(&self.current_styles, styles);
+                    let diff = get_styles_diff(&self.current_styles, styles)?;
                     self.current_styles = styles.clone();
                     Ok(diff)
                 }

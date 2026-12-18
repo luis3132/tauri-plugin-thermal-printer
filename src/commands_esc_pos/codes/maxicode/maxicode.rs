@@ -96,10 +96,10 @@ pub fn process_section(
     if let Some(ref align) = maxicode.align {
         let mut temp_styles = current_styles.clone();
         temp_styles.align = Some(align.clone());
-        data.extend_from_slice(&get_styles_diff(current_styles, &temp_styles));
+        data.extend_from_slice(&get_styles_diff(current_styles, &temp_styles)?);
         data.extend_from_slice(&esc_pos.get_command());
         data.extend_from_slice(b"\n");
-        data.extend_from_slice(&get_styles_diff(&temp_styles, current_styles));
+        data.extend_from_slice(&get_styles_diff(&temp_styles, current_styles)?);
     } else {
         data.extend_from_slice(&esc_pos.get_command());
         data.extend_from_slice(b"\n");

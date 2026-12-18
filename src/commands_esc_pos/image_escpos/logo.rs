@@ -51,13 +51,7 @@ pub fn process_section(logo: &LogoSection, paper_width_pixels: i32) -> Result<Ve
         return Logo::get_define_command(image, paper_width_pixels);
     }
 
-    let mode = match logo.mode.as_deref().unwrap_or("normal") {
-        "normal" => ImageMode::Normal,
-        "double_width" => ImageMode::DoubleWidth,
-        "double_height" => ImageMode::DoubleHeight,
-        "quadruple" => ImageMode::Quadruple,
-        _ => ImageMode::Normal,
-    };
+    let mode = ImageMode::parse("logo mode", logo.mode.as_deref().unwrap_or("normal"))?;
 
     let esc_pos_logo = Logo::new(logo.key_code.unwrap_or(NV_LOGO_KEY_CODE)).set_mode(mode);
     let mut data = esc_pos_logo.get_print_command();

@@ -642,6 +642,129 @@ fn image_is_split_into_raster_bands() {
     assert_eq!(bands, vec![(2, 24), (2, 24), (2, 2)], "(xL, yL) por banda");
 }
 
+/// Error de generar un documento con una sola sección, dada en JSON como la envía el JS.
+fn section_error(section: Value) -> String {
+    let section = serde_json::from_value(section).unwrap();
+    ProcessPrint::new()
+        .generate_document(&job(vec![section]))
+        .expect_err("the section should be rejected")
+}
+
+fn section_bytes(section: Value) -> Vec<u8> {
+    gen(vec![serde_json::from_value(section).unwrap()])
+}
+
+/// PNG válido en escala de grises que declara `width`x`height`, pero casi sin datos.
+fn png_header(width: u32, height: u32) -> String {
+    use base64::{engine::general_purpose, Engine as _};
+
+    fn chunk(png: &mut Vec<u8>, kind: &[u8], data: &[u8]) {
+        let body = [kind, data].concat();
+        let crc = !body.iter().fold(!0u32, |crc, byte| {
+            (0..8).fold(crc ^ u32::from(*byte), |crc, _| {
+                (crc >> 1) ^ (0xEDB8_8320 * (crc & 1))
+            })
+        });
+        png.extend((data.len() as u32).to_be_bytes());
+        png.extend(body);
+        png.extend(crc.to_be_bytes());
+    }
+
+    let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+    let size = [width.to_be_bytes(), height.to_be_bytes()].concat();
+    chunk(&mut png, b"IHDR", &[&size[..], &[8, 6, 0, 0, 0]].concat());
+    chunk(&mut png, b"IDAT", &[0x78, 0x9C, 0x03, 0, 0, 0, 0, 1]);
+    chunk(&mut png, b"IEND", &[]);
+    general_purpose::STANDARD.encode(png)
+}
+
+#[test]
+fn huge_images_are_rejected_before_decoding() {
+    // Demasiado ancha, demasiado alta, y con lados válidos pero 1 GB en memoria.
+    for (width, height) in [(16_385, 1), (1, 16_385), (16_384, 16_384)] {
+        let image = json!({ "data": png_header(width, height), "max_width": 0, "align": "left",
+            "dithering": false, "size": "normal" });
+        for section in [
+            json!({ "Image": image }),
+            json!({ "Logo": { "set_logo": image } }),
+        ] {
+            let error = section_error(section);
+            assert!(
+                error.starts_with("Image is too large"),
+                "{width}x{height}: {error}"
+            );
+        }
+    }
+}
+
+#[test]
+fn unknown_option_values_are_rejected() {
+    let image = |align: &str, size: &str| {
+        json!({ "Image": { "data": TINY_PNG_BASE64, "max_width": 0, "align": align,
+            "dithering": false, "size": size } })
+    };
+    let barcode = |kind: &str, position: &str| {
+        json!({ "Barcode": { "data": "123", "barcode_type": kind, "width": 2, "height": 50,
+            "text_position": position } })
+    };
+    let cases = [
+        (
+            json!({ "Text": { "text": "x", "styles": { "align": "centre" } } }),
+            "align 'centre'",
+        ),
+        (
+            json!({ "Text": { "text": "x", "styles": { "size": "big" } } }),
+            "text size 'big'",
+        ),
+        (json!({ "GlobalStyles": { "font": "D" } }), "font 'D'"),
+        (
+            json!({ "Feed": { "feed_type": "line", "value": 1 } }),
+            "feed_type 'line'",
+        ),
+        (
+            json!({ "Cut": { "mode": "half", "feed": 0 } }),
+            "cut mode 'half'",
+        ),
+        (barcode("CODE-128", "none"), "barcode_type 'CODE-128'"),
+        (barcode("CODE128", "top"), "text_position 'top'"),
+        (
+            json!({ "Qr": { "data": "x", "size": 6, "error_correction": "X", "model": 2 } }),
+            "QR error_correction 'X'",
+        ),
+        (
+            json!({ "Qr": { "data": "x", "size": 6, "error_correction": "M", "model": 2,
+                "align": "middle" } }),
+            "align 'middle'",
+        ),
+        (
+            json!({ "Gs1Databar2d": { "data": "1", "databar_type": "OMNI", "width": 2 } }),
+            "databar_type 'OMNI'",
+        ),
+        (image("middle", "normal"), "image align 'middle'"),
+        (image("left", "large"), "image size 'large'"),
+        (json!({ "Logo": { "mode": "large" } }), "logo mode 'large'"),
+    ];
+    for (section, expected) in cases {
+        let error = section_error(section);
+        assert!(
+            error.starts_with(&format!("Invalid {expected}: expected one of '")),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn option_values_ignore_case() {
+    assert_eq!(
+        section_bytes(json!({ "Cut": { "mode": "FULL", "feed": 0 } })),
+        section_bytes(json!({ "Cut": { "mode": "full", "feed": 0 } })),
+    );
+    assert_eq!(
+        section_bytes(json!({ "Text": { "text": "x", "styles": { "align": "Center" } } })),
+        section_bytes(json!({ "Text": { "text": "x", "styles": { "align": "center" } } })),
+    );
+}
+
 #[test]
 fn empty_image_is_rejected() {
     let result = ProcessPrint::new().generate_document(&job(vec![PrintSections::Image(Image {

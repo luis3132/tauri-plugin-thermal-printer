@@ -29,8 +29,8 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
 - **Hecho:** cada impresión y cada búsqueda usa su propio objeto, retenido por
   `InFlight` hasta que termina. Esto arregla además que `list_thermal_printers` solo
   funcionara la primera vez: los objetos de búsqueda se reutilizaban ya terminados.
-- **Pendiente (fase 4):** dos trabajos simultáneos a la misma impresora BLE pueden
-  mezclarse; hace falta la cola por impresora.
+- Dos trabajos simultáneos a la misma impresora BLE podían mezclarse en el papel:
+  resuelto después con la cola por impresora de la fase 4.
 
 ### 1.2 ✅ iOS BLE: los trabajos grandes se cortan
 
@@ -151,7 +151,7 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
   `PermissionDenied`, `ConnectionFailed`, `Timeout`, `Io`…) serializadas como
   `{ kind, message }`, con su tipo correspondiente en TypeScript.
 
-### 3.2 Enums en vez de strings
+### 3.2 ✅ (en parte) Enums en vez de strings
 
 - **Archivos:** `src/models/print_sections.rs`, `src/models/paper_size.rs` y los
   módulos de `commands_esc_pos`
@@ -160,13 +160,21 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
   defecto sin avisar, así que un error de tipeo pasa desapercibido.
 - **Solución:** enums de serde con `rename_all = "snake_case"` (y `alias` donde haga
   falta). El JSON que manda el JS no cambia, pero un valor inválido da un error claro.
+- **Hecho:** un valor inválido da un error con la lista de los aceptados
+  (`parse_choice`), y las mayúsculas dan igual.
+- **Pendiente para la 3.0:** los campos siguen siendo `String`. Cambiarlos a enums
+  rompería la compilación de las apps que usan los modelos desde Rust.
+- **Pendiente:** los números fuera de rango (por ejemplo `size: 20` en un QR) siguen
+  usando el valor por defecto sin avisar.
 
-### 3.3 Límites al decodificar imágenes
+### 3.3 ✅ Límites al decodificar imágenes
 
 - **Archivo:** `src/commands_esc_pos/image_escpos/image_processor.rs`
 - **Problema:** un PNG malicioso o enorme puede reventar la memoria.
 - **Solución:** decodificar con `image::ImageReader` y `Limits` (dimensiones y bytes
   máximos) y devolver `InvalidInput` si se superan.
+- **Hecho:** 16384 píxeles por lado y 256 MB ya decodificada. El crate `image` ya
+  limitaba a 512 MB por defecto, pero es demasiado para un móvil.
 
 ---
 
@@ -176,8 +184,10 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
   `host:port` (por ejemplo `192.168.1.50:9100`), abrir un `TcpStream` sin pasar por
   CUPS o el spooler. Así escritorio queda igual que Android e iOS. Es la mejora de
   más valor para el usuario final.
-- [ ] **Cola por impresora.** Serializar los trabajos dirigidos a la misma impresora
-  (sobre todo Bluetooth, donde dos trabajos compiten por el socket).
+- [x] **Cola por impresora.** Serializar los trabajos dirigidos a la misma impresora
+  (sobre todo Bluetooth, donde dos trabajos compiten por el socket). Hecho en Rust
+  (`PrinterQueues`) para Android e iOS; en escritorio ya lo hace el sistema. En
+  Android, usar a la vez el nombre y la MAC de una misma impresora crea dos colas.
 - [ ] **Android: hostnames e IPv6.** `networkRegex` en `Thermal_Printer_Plugin.kt`
   solo acepta IPv4 con puerto; `impresora.local:9100` o IPv6 no funcionan.
 - [ ] **Estado real de la impresora** (papel, tapa, errores) con `DLE EOT n`, que

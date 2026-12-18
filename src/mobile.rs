@@ -7,6 +7,7 @@ use tauri::{
 
 use crate::error::{Error, Result};
 use crate::models::*;
+use crate::printer_queue::PrinterQueues;
 use crate::process::process_print::ProcessPrint;
 use crate::process::process_print_test::TestPrinter;
 
@@ -36,16 +37,23 @@ pub fn init<R: Runtime, C: DeserializeOwned>(
         api.register_android_plugin("com.luis3132.thermal_printer", "Thermal_Printer_Plugin")?;
     #[cfg(target_os = "ios")]
     let handle = api.register_ios_plugin(init_plugin_thermal_printer)?;
-    Ok(ThermalPrinter(handle))
+    Ok(ThermalPrinter {
+        handle,
+        queues: PrinterQueues::new(),
+    })
 }
 
 /// Access to the thermal-printer APIs.
-pub struct ThermalPrinter<R: Runtime>(PluginHandle<R>);
+pub struct ThermalPrinter<R: Runtime> {
+    handle: PluginHandle<R>,
+    queues: PrinterQueues,
+}
 
 impl<R: Runtime> ThermalPrinter<R> {
     pub fn list_thermal_printers(&self) -> Result<Vec<PrinterInfo>> {
         log::debug!("Listing thermal printers");
-        let response: PrintersResponse = self.0.run_mobile_plugin("list_thermal_printers", ())?;
+        let response: PrintersResponse =
+            self.handle.run_mobile_plugin("list_thermal_printers", ())?;
         Ok(response.printers)
     }
 
@@ -64,7 +72,9 @@ impl<R: Runtime> ThermalPrinter<R> {
     }
 
     fn print_raw_data(&self, identifier: String, data: &[u8]) -> Result<()> {
-        let _: () = self.0.run_mobile_plugin(
+        // Held until the native side finishes the job.
+        let _turn = self.queues.wait_turn(&identifier)?;
+        let _: () = self.handle.run_mobile_plugin(
             "print_raw_data",
             PrintRawRequest {
                 identifier,

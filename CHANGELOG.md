@@ -7,8 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Options with a fixed set of values (`align`, `font`, text and image `size`, cut and
+  logo `mode`, `feed_type`, `barcode_type`, `text_position`, `databar_type` and QR
+  `error_correction`) now reject unknown values with an error that lists the accepted
+  ones. Before, a typo printed with a default value and no warning. **Tickets that
+  relied on that now fail.** Upper and lower case are accepted in all of them.
+- Images over 16384 pixels per side, or over 256 MB once decoded, are rejected with a
+  clear error. A small file can declare huge dimensions and use up the memory.
+
 ### Fixed
 
+- Android/iOS: jobs sent at the same time to the same printer are printed one after
+  another, in order, instead of competing for the connection or mixing on paper.
 - Printing and listing printers no longer hold one of the app's async worker
   threads while they wait for the printer: the work now runs on the runtime's
   blocking thread pool.
