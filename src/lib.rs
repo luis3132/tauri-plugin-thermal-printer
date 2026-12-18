@@ -20,6 +20,8 @@ mod commands_esc_pos;
 mod desktop_printers;
 mod error;
 mod models;
+#[cfg(any(mobile, test))]
+mod printer_queue;
 mod process;
 
 #[cfg(test)]

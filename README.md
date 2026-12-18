@@ -494,9 +494,18 @@ try {
   // "Table row 2 has 2 cells but 3 columns declared"
   // "column_widths sum (45) must equal paper chars_per_line (48)"
   // "Image data cannot be empty"
+  // "Image is too large: the maximum is 16384x16384 pixels and 256 MB once decoded"
+  // "Invalid align 'centre': expected one of 'left', 'center', 'right'"
   console.error("Print failed:", error);
 }
 ```
+
+Options with a fixed set of values (`align`, `size`, `barcode_type`, `mode`…) ignore case, and
+any other value is an error: nothing is printed.
+
+On Android and iOS, jobs sent to the same printer at the same time are printed one after
+another. A job fails with `"The printer is still busy with a previous job"` if the one printing
+does not finish within 5 minutes.
 
 `list_thermal_printers` also throws on failure (e.g., CUPS not available):
 
@@ -711,7 +720,7 @@ Cuts the paper.
 
 - `mode` (string, required): Cut mode:
   - `"full"` — full cut
-  - `"partial"` — partial cut (default fallback)
+  - `"partial"` — partial cut
   - `"partial_alt"` — partial cut (alternate)
   - `"partial_alt2"` — full cut (alternate)
 - `feed` (number, required): Lines to advance before cutting
@@ -1118,7 +1127,7 @@ Prints an image.
 }
 ```
 
-- `data` (string, required): Base64 encoded image. **Must not be empty.**
+- `data` (string, required): Base64 encoded image. **Must not be empty.** Maximum 16384 pixels per side and 256 MB once decoded
 - `max_width` (number, required): Maximum width in pixels (0 or values larger than the paper width are clamped to the paper width automatically)
 - `align` (string, required): `"left"` | `"center"` | `"right"`
 - `dithering` (boolean, required): Apply Floyd-Steinberg dithering for better quality on monochrome printers

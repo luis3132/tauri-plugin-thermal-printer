@@ -1,5 +1,6 @@
 use super::barcode_text_position::BarcodeTextPosition;
 use super::barcode_type::BarcodeType;
+use crate::commands_esc_pos::choice::parse_choice;
 use crate::commands_esc_pos::text::text_type::get_styles_diff;
 use crate::models::print_sections::{Barcode as BarcodeSection, GlobalStyles};
 
@@ -103,23 +104,26 @@ pub fn process_section(
         return Err("Barcode height must be greater than 0".to_string());
     }
 
-    let barcode_type = match barcode.barcode_type.as_str() {
-        "UPC-A" => BarcodeType::UpcA,
-        "UPC-E" => BarcodeType::UpcE,
-        "EAN13" => BarcodeType::Ean13,
-        "EAN8" => BarcodeType::Ean8,
-        "CODE39" => BarcodeType::Code39,
-        "ITF" => BarcodeType::Itf,
-        "CODABAR" => BarcodeType::Codabar,
-        "CODE93" => BarcodeType::Code93,
-        "CODE128" => BarcodeType::Code128,
-        "GS1-128" => BarcodeType::Gs1128,
-        "GS1-DATABAR-OMNI" => BarcodeType::Gs1DatabarOmni,
-        "GS1-DATABAR-TRUNCATED" => BarcodeType::Gs1DatabarTruncated,
-        "GS1-DATABAR-LIMITED" => BarcodeType::Gs1DatabarLimited,
-        "GS1-DATABAR-EXPANDED" => BarcodeType::Gs1DatabarExpanded,
-        _ => BarcodeType::Code128,
-    };
+    let barcode_type = parse_choice(
+        "barcode_type",
+        &barcode.barcode_type,
+        &[
+            ("UPC-A", BarcodeType::UpcA),
+            ("UPC-E", BarcodeType::UpcE),
+            ("EAN13", BarcodeType::Ean13),
+            ("EAN8", BarcodeType::Ean8),
+            ("CODE39", BarcodeType::Code39),
+            ("ITF", BarcodeType::Itf),
+            ("CODABAR", BarcodeType::Codabar),
+            ("CODE93", BarcodeType::Code93),
+            ("CODE128", BarcodeType::Code128),
+            ("GS1-128", BarcodeType::Gs1128),
+            ("GS1-DATABAR-OMNI", BarcodeType::Gs1DatabarOmni),
+            ("GS1-DATABAR-TRUNCATED", BarcodeType::Gs1DatabarTruncated),
+            ("GS1-DATABAR-LIMITED", BarcodeType::Gs1DatabarLimited),
+            ("GS1-DATABAR-EXPANDED", BarcodeType::Gs1DatabarExpanded),
+        ],
+    )?;
 
     if barcode_type.requires_numeric_data() && !barcode.data.chars().all(|c| c.is_ascii_digit()) {
         return Err(format!(
@@ -128,13 +132,16 @@ pub fn process_section(
         ));
     }
 
-    let text_position = match barcode.text_position.as_str() {
-        "none" => BarcodeTextPosition::NotPrinted,
-        "above" => BarcodeTextPosition::Above,
-        "below" => BarcodeTextPosition::Below,
-        "both" => BarcodeTextPosition::Both,
-        _ => BarcodeTextPosition::NotPrinted,
-    };
+    let text_position = parse_choice(
+        "text_position",
+        &barcode.text_position,
+        &[
+            ("none", BarcodeTextPosition::NotPrinted),
+            ("above", BarcodeTextPosition::Above),
+            ("below", BarcodeTextPosition::Below),
+            ("both", BarcodeTextPosition::Both),
+        ],
+    )?;
 
     let esc_pos_barcode = Barcode::new(barcode_type, barcode.data.clone())
         .set_height(barcode.height)
@@ -145,10 +152,10 @@ pub fn process_section(
     if let Some(ref align) = barcode.align {
         let mut temp_styles = current_styles.clone();
         temp_styles.align = Some(align.clone());
-        data.extend_from_slice(&get_styles_diff(current_styles, &temp_styles));
+        data.extend_from_slice(&get_styles_diff(current_styles, &temp_styles)?);
         data.extend_from_slice(&esc_pos_barcode.get_command());
         data.extend_from_slice(b"\n");
-        data.extend_from_slice(&get_styles_diff(&temp_styles, current_styles));
+        data.extend_from_slice(&get_styles_diff(&temp_styles, current_styles)?);
     } else {
         data.extend_from_slice(&esc_pos_barcode.get_command());
         data.extend_from_slice(b"\n");

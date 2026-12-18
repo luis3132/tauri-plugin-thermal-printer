@@ -1,4 +1,5 @@
 use super::gs1_databar_2d_type::Gs1Databar2dType;
+use crate::commands_esc_pos::choice::parse_choice;
 use crate::commands_esc_pos::text::text_type::get_styles_diff;
 use crate::models::print_sections::{GlobalStyles, Gs1Databar2d as Gs1Databar2dSection};
 
@@ -94,12 +95,15 @@ pub fn process_section(
         return Err("GS1 DataBar 2D data cannot be empty".to_string());
     }
 
-    let databar_type = match databar.databar_type.as_str() {
-        "STACKED" => Gs1Databar2dType::Stacked,
-        "STACKED-OMNI" => Gs1Databar2dType::StackedOmni,
-        "EXPANDED-STACKED" => Gs1Databar2dType::ExpandedStacked,
-        _ => Gs1Databar2dType::StackedOmni,
-    };
+    let databar_type = parse_choice(
+        "databar_type",
+        &databar.databar_type,
+        &[
+            ("STACKED", Gs1Databar2dType::Stacked),
+            ("STACKED-OMNI", Gs1Databar2dType::StackedOmni),
+            ("EXPANDED-STACKED", Gs1Databar2dType::ExpandedStacked),
+        ],
+    )?;
 
     let esc_pos = Gs1Databar2d::new(databar.data.clone(), databar_type).set_width(databar.width);
 
@@ -107,10 +111,10 @@ pub fn process_section(
     if let Some(ref align) = databar.align {
         let mut temp_styles = current_styles.clone();
         temp_styles.align = Some(align.clone());
-        data.extend_from_slice(&get_styles_diff(current_styles, &temp_styles));
+        data.extend_from_slice(&get_styles_diff(current_styles, &temp_styles)?);
         data.extend_from_slice(&esc_pos.get_command());
         data.extend_from_slice(b"\n");
-        data.extend_from_slice(&get_styles_diff(&temp_styles, current_styles));
+        data.extend_from_slice(&get_styles_diff(&temp_styles, current_styles)?);
     } else {
         data.extend_from_slice(&esc_pos.get_command());
         data.extend_from_slice(b"\n");

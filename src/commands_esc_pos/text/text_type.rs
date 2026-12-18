@@ -1,3 +1,4 @@
+use crate::commands_esc_pos::choice::parse_choice;
 use crate::commands_esc_pos::text::encoder::TextEncoder;
 use crate::models::print_sections::{GlobalStyles, Line, Subtitle, Text, Title};
 
@@ -82,13 +83,15 @@ impl TextType {
     }
 }
 
-/// Genera los comandos ESC/POS necesarios para pasar de un estilo a otro
-pub fn get_styles_diff(old: &GlobalStyles, new: &GlobalStyles) -> Vec<u8> {
+/// Genera los comandos ESC/POS necesarios para pasar de un estilo a otro.
+/// Falla si `new` tiene una fuente, un tamaño o una alineación que no existen.
+pub fn get_styles_diff(old: &GlobalStyles, new: &GlobalStyles) -> Result<Vec<u8>, String> {
     let mut output = Vec::new();
 
     let get_bool = |opt: &Option<bool>| opt.unwrap_or(false);
-    let get_string =
-        |opt: &Option<String>, default: &str| opt.as_deref().unwrap_or(default).to_lowercase();
+    let same = |old: &Option<String>, new: &str, default: &str| {
+        old.as_deref().unwrap_or(default).eq_ignore_ascii_case(new)
+    };
 
     let old_bold = get_bool(&old.bold);
     let new_bold = get_bool(&new.bold);
@@ -160,41 +163,51 @@ pub fn get_styles_diff(old: &GlobalStyles, new: &GlobalStyles) -> Vec<u8> {
         }
     }
 
-    let old_font = get_string(&old.font, "a");
-    let new_font = get_string(&new.font, "a");
-    if old_font != new_font {
-        match new_font.as_str() {
-            "a" => output.extend_from_slice(TextType::FontA.command()),
-            "b" => output.extend_from_slice(TextType::FontB.command()),
-            "c" => output.extend_from_slice(TextType::FontC.command()),
-            _ => {}
-        }
+    // El valor nuevo se valida siempre, también si no cambia nada.
+    let new_font = new.font.as_deref().unwrap_or("a");
+    let font_command = parse_choice(
+        "font",
+        new_font,
+        &[
+            ("A", TextType::FontA),
+            ("B", TextType::FontB),
+            ("C", TextType::FontC),
+        ],
+    )?;
+    if !same(&old.font, new_font, "a") {
+        output.extend_from_slice(font_command.command());
     }
 
-    let old_size = get_string(&old.size, "normal");
-    let new_size = get_string(&new.size, "normal");
-    if old_size != new_size {
-        match new_size.as_str() {
-            "normal" => output.extend_from_slice(TextType::Normal.command()),
-            "width" => output.extend_from_slice(TextType::DoubleWidth.command()),
-            "height" => output.extend_from_slice(TextType::DoubleHeight.command()),
-            "double" => output.extend_from_slice(TextType::DoubleSize.command()),
-            _ => {}
-        }
+    let new_size = new.size.as_deref().unwrap_or("normal");
+    let size_command = parse_choice(
+        "text size",
+        new_size,
+        &[
+            ("normal", TextType::Normal),
+            ("height", TextType::DoubleHeight),
+            ("width", TextType::DoubleWidth),
+            ("double", TextType::DoubleSize),
+        ],
+    )?;
+    if !same(&old.size, new_size, "normal") {
+        output.extend_from_slice(size_command.command());
     }
 
-    let old_align = get_string(&old.align, "left");
-    let new_align = get_string(&new.align, "left");
-    if old_align != new_align {
-        match new_align.as_str() {
-            "left" => output.extend_from_slice(TextType::AlignLeft.command()),
-            "center" => output.extend_from_slice(TextType::AlignCenter.command()),
-            "right" => output.extend_from_slice(TextType::AlignRight.command()),
-            _ => {}
-        }
+    let new_align = new.align.as_deref().unwrap_or("left");
+    let align_command = parse_choice(
+        "align",
+        new_align,
+        &[
+            ("left", TextType::AlignLeft),
+            ("center", TextType::AlignCenter),
+            ("right", TextType::AlignRight),
+        ],
+    )?;
+    if !same(&old.align, new_align, "left") {
+        output.extend_from_slice(align_command.command());
     }
 
-    output
+    Ok(output)
 }
 
 /// Procesa encabezado (centrado, doble tamaño)
@@ -210,10 +223,10 @@ pub fn process_title(
     effective_styles.size = Some("double".to_string());
     effective_styles.align = Some("center".to_string());
 
-    output.extend_from_slice(&get_styles_diff(current_styles, &effective_styles));
+    output.extend_from_slice(&get_styles_diff(current_styles, &effective_styles)?);
     output.extend(encoder.encode_text(&title.text)?);
     output.extend_from_slice(b"\n");
-    output.extend_from_slice(&get_styles_diff(&effective_styles, current_styles));
+    output.extend_from_slice(&get_styles_diff(&effective_styles, current_styles)?);
 
     Ok(output)
 }
@@ -231,10 +244,10 @@ pub fn process_subtitle(
     effective_styles.size = Some("height".to_string());
     effective_styles.bold = Some(true);
 
-    output.extend_from_slice(&get_styles_diff(current_styles, &effective_styles));
+    output.extend_from_slice(&get_styles_diff(current_styles, &effective_styles)?);
     output.extend(encoder.encode_text(&subtitle.text)?);
     output.extend_from_slice(b"\n");
-    output.extend_from_slice(&get_styles_diff(&effective_styles, current_styles));
+    output.extend_from_slice(&get_styles_diff(&effective_styles, current_styles)?);
 
     Ok(output)
 }
@@ -249,10 +262,10 @@ pub fn process_text(
 
     let effective_styles = text.styles.as_ref().unwrap_or(current_styles).clone();
 
-    output.extend_from_slice(&get_styles_diff(current_styles, &effective_styles));
+    output.extend_from_slice(&get_styles_diff(current_styles, &effective_styles)?);
     output.extend(encoder.encode_text(&text.text)?);
     output.extend_from_slice(b"\n");
-    output.extend_from_slice(&get_styles_diff(&effective_styles, current_styles));
+    output.extend_from_slice(&get_styles_diff(&effective_styles, current_styles)?);
 
     Ok(output)
 }

@@ -1,6 +1,7 @@
 use super::qr_error_correction::QRErrorCorrection;
 use super::qr_model::QRModel;
 use super::qr_size::QRSize;
+use crate::commands_esc_pos::choice::parse_choice;
 use crate::commands_esc_pos::text::text_type::get_styles_diff;
 use crate::models::print_sections::{GlobalStyles, Qr};
 
@@ -134,13 +135,16 @@ pub fn process_section(qr: &Qr, current_styles: &GlobalStyles) -> Result<Vec<u8>
         return Err("QR data cannot be empty".to_string());
     }
 
-    let error_correction = match qr.error_correction.as_str() {
-        "L" => QRErrorCorrection::L,
-        "M" => QRErrorCorrection::M,
-        "Q" => QRErrorCorrection::Q,
-        "H" => QRErrorCorrection::H,
-        _ => QRErrorCorrection::M,
-    };
+    let error_correction = parse_choice(
+        "QR error_correction",
+        &qr.error_correction,
+        &[
+            ("L", QRErrorCorrection::L),
+            ("M", QRErrorCorrection::M),
+            ("Q", QRErrorCorrection::Q),
+            ("H", QRErrorCorrection::H),
+        ],
+    )?;
 
     if qr.data.len() > error_correction.max_data_len() {
         return Err(format!(
@@ -186,10 +190,10 @@ pub fn process_section(qr: &Qr, current_styles: &GlobalStyles) -> Result<Vec<u8>
     if let Some(ref align) = qr.align {
         let mut temp_styles = current_styles.clone();
         temp_styles.align = Some(align.clone());
-        data.extend_from_slice(&get_styles_diff(current_styles, &temp_styles));
+        data.extend_from_slice(&get_styles_diff(current_styles, &temp_styles)?);
         data.extend_from_slice(&esc_pos_qr.get_command());
         data.extend_from_slice(b"\n");
-        data.extend_from_slice(&get_styles_diff(&temp_styles, current_styles));
+        data.extend_from_slice(&get_styles_diff(&temp_styles, current_styles)?);
     } else {
         data.extend_from_slice(&esc_pos_qr.get_command());
         data.extend_from_slice(b"\n");

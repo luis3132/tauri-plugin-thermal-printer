@@ -1,6 +1,7 @@
 use super::image_alignment::ImageAlignment;
 use super::image_mode::ImageMode;
 use super::image_processor::ImageProcessor;
+use crate::commands_esc_pos::choice::parse_choice;
 use crate::models::print_sections::Image as ImageSection;
 
 /// Filas por cada comando GS v 0 (ver `get_command`).
@@ -103,20 +104,17 @@ pub fn process_section(imagen: &ImageSection, paper_width_pixels: i32) -> Result
         return Err("Image data cannot be empty".to_string());
     }
 
-    let alignment = match imagen.align.as_str() {
-        "left" => ImageAlignment::Left,
-        "center" => ImageAlignment::Center,
-        "right" => ImageAlignment::Right,
-        _ => ImageAlignment::Center,
-    };
+    let alignment = parse_choice(
+        "image align",
+        &imagen.align,
+        &[
+            ("left", ImageAlignment::Left),
+            ("center", ImageAlignment::Center),
+            ("right", ImageAlignment::Right),
+        ],
+    )?;
 
-    let mode = match imagen.size.as_str() {
-        "normal" => ImageMode::Normal,
-        "double_width" => ImageMode::DoubleWidth,
-        "double_height" => ImageMode::DoubleHeight,
-        "quadruple" => ImageMode::Quadruple,
-        _ => ImageMode::Normal,
-    };
+    let mode = ImageMode::parse("image size", &imagen.size)?;
 
     let max_width = if imagen.max_width > paper_width_pixels || imagen.max_width <= 0 {
         paper_width_pixels as u32

@@ -1,3 +1,4 @@
+use crate::commands_esc_pos::choice::parse_choice;
 use crate::models::print_sections::{
     Beep, CharSpacing, Cut, Drawer, Feed, LeftMargin, LineSpacing, Position, PrintAreaWidth,
     TabStops,
@@ -82,20 +83,32 @@ impl PrinterControl {
 
     /// Procesa sección Feed
     pub fn process_feed(feed: &Feed) -> Result<Vec<u8>, String> {
-        match feed.feed_type.as_str() {
-            "lines" => Ok(Self::feed_paper(feed.value)),
-            "dots" => Ok(Self::feed_paper_dots(feed.value)),
-            "line_feed" => Ok(Self::line_feed_multiple(feed.value as usize)),
-            _ => Err("Unknown feed type".to_string()),
-        }
+        let command: fn(u8) -> Vec<u8> = parse_choice(
+            "feed_type",
+            &feed.feed_type,
+            &[
+                ("lines", Self::feed_paper as fn(u8) -> Vec<u8>),
+                ("dots", Self::feed_paper_dots),
+                ("line_feed", |value| {
+                    Self::line_feed_multiple(value as usize)
+                }),
+            ],
+        )?;
+        Ok(command(feed.value))
     }
 
     /// Procesa sección Cut
     pub fn process_cut(cut: &Cut) -> Result<Vec<u8>, String> {
-        let mode = match cut.mode.as_str() {
-            "full" | "partial_alt2" => CUT_MODE_FULL,
-            _ => CUT_MODE_PARTIAL,
-        };
+        let mode = parse_choice(
+            "cut mode",
+            &cut.mode,
+            &[
+                ("full", CUT_MODE_FULL),
+                ("partial", CUT_MODE_PARTIAL),
+                ("partial_alt", CUT_MODE_PARTIAL),
+                ("partial_alt2", CUT_MODE_FULL),
+            ],
+        )?;
         Ok(Self::cut_paper_with_feed(mode, cut.feed))
     }
 

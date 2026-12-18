@@ -1,6 +1,8 @@
 use base64::{engine::general_purpose, Engine as _};
 use exif::{In, Reader, Tag};
-use image::{DynamicImage, GenericImageView, ImageBuffer, Luma, Pixel};
+use image::{
+    DynamicImage, GenericImageView, ImageBuffer, ImageError, ImageReader, Limits, Luma, Pixel,
+};
 use std::io::Cursor;
 
 /// Procesador de imágenes para impresoras térmicas
@@ -8,6 +10,33 @@ pub struct ImageProcessor;
 
 impl ImageProcessor {
     const THRESHOLD: u8 = 127; // Umbral para convertir a blanco y negro
+
+    /// Lado máximo de una imagen: unos 2 m de papel a 203 DPI.
+    const MAX_SIDE: u32 = 16_384;
+    /// Memoria máxima para decodificarla, suficiente para una foto de 64 MP.
+    const MAX_DECODED_BYTES: u64 = 256 * 1024 * 1024;
+
+    /// Decodifica una imagen rechazando las que agotarían la memoria. Un archivo de pocos
+    /// KB puede declarar dimensiones enormes, así que se comprueba antes de reservarla.
+    fn decode(image_bytes: &[u8]) -> Result<DynamicImage, String> {
+        let mut limits = Limits::default();
+        limits.max_image_width = Some(Self::MAX_SIDE);
+        limits.max_image_height = Some(Self::MAX_SIDE);
+        limits.max_alloc = Some(Self::MAX_DECODED_BYTES);
+
+        let mut reader = ImageReader::new(Cursor::new(image_bytes))
+            .with_guessed_format()
+            .map_err(|e| format!("Error loading image: {}", e))?;
+        reader.limits(limits);
+        reader.decode().map_err(|e| match e {
+            ImageError::Limits(_) => format!(
+                "Image is too large: the maximum is {0}x{0} pixels and {1} MB once decoded",
+                Self::MAX_SIDE,
+                Self::MAX_DECODED_BYTES / (1024 * 1024)
+            ),
+            e => format!("Error loading image: {}", e),
+        })
+    }
 
     fn apply_exif_orientation(img: DynamicImage, image_bytes: &[u8]) -> DynamicImage {
         let mut cursor = Cursor::new(image_bytes);
@@ -44,9 +73,7 @@ impl ImageProcessor {
             .map_err(|e| format!("Error decoding base64: {}", e))?;
 
         // Cargar imagen y corregir orientación EXIF cuando esté disponible.
-        image::load_from_memory(&image_bytes)
-            .map(|img| Self::apply_exif_orientation(img, &image_bytes))
-            .map_err(|e| format!("Error loading image: {}", e))
+        Self::decode(&image_bytes).map(|img| Self::apply_exif_orientation(img, &image_bytes))
     }
 
     /// Redimensiona la imagen manteniendo la relación de aspecto
