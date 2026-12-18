@@ -1,4 +1,5 @@
 use super::pdf417_error_correction::PDF417ErrorCorrection;
+use crate::commands_esc_pos::choice::check_range;
 use crate::models::print_sections::Pdf417 as Pdf417Section;
 
 /// Constructor de comandos para códigos PDF417
@@ -188,6 +189,14 @@ impl PDF417 {
 
 /// Procesa sección Pdf417 del modelo de impresión
 pub fn process_section(pdf417: &Pdf417Section) -> Result<Vec<u8>, String> {
+    check_range("PDF417 columns", pdf417.columns, 0..=30)?;
+    // 0 = automático
+    if pdf417.rows != 0 {
+        check_range("PDF417 rows", pdf417.rows, 3..=90)?;
+    }
+    check_range("PDF417 width", pdf417.width, 2..=8)?;
+    check_range("PDF417 height", pdf417.height, 2..=8)?;
+    check_range("PDF417 error_correction", pdf417.error_correction, 0..=8)?;
     let error_correction = match pdf417.error_correction {
         0 => PDF417ErrorCorrection::Level0,
         1 => PDF417ErrorCorrection::Level1,

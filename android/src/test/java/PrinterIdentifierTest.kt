@@ -19,14 +19,6 @@ class PrinterIdentifierTest {
     }
 
     @Test
-    fun routesIpv4WithPortToNetwork() {
-        assertEquals(
-            PrinterIdentifier.Target.Network("192.168.1.50:9100"),
-            PrinterIdentifier.route("192.168.1.50:9100")
-        )
-    }
-
-    @Test
     fun routesMacAddressesToBluetooth() {
         assertEquals(
             PrinterIdentifier.Target.BluetoothMac("00:11:22:AA:bb:CC"),
@@ -40,15 +32,6 @@ class PrinterIdentifierTest {
             PrinterIdentifier.Target.BluetoothName("PT-210"),
             PrinterIdentifier.route("PT-210")
         )
-        // Not a valid network identifier (no port, hostname): treated as a device name.
-        assertEquals(
-            PrinterIdentifier.Target.BluetoothName("192.168.1.50"),
-            PrinterIdentifier.route("192.168.1.50")
-        )
-        assertEquals(
-            PrinterIdentifier.Target.BluetoothName("printer.local:9100"),
-            PrinterIdentifier.route("printer.local:9100")
-        )
     }
 
     @Test
@@ -56,7 +39,6 @@ class PrinterIdentifierTest {
         assertTrue(PrinterIdentifier.isBluetooth("00:11:22:33:44:55"))
         assertTrue(PrinterIdentifier.isBluetooth("PT-210"))
         assertFalse(PrinterIdentifier.isBluetooth("VID:1/PID:2"))
-        assertFalse(PrinterIdentifier.isBluetooth("10.0.0.7:9100"))
     }
 
     // ── parseUsb ─────────────────────────────────────────────────
@@ -77,19 +59,11 @@ class PrinterIdentifierTest {
         }
     }
 
-    // ── parseNetwork ─────────────────────────────────────────────
+    // ── network ──────────────────────────────────────────────────
 
     @Test
-    fun parsesNetworkHostAndPort() {
-        assertEquals("192.168.1.50" to 9100, PrinterIdentifier.parseNetwork("192.168.1.50:9100"))
-    }
-
-    @Test
-    fun rejectsNetworkIdentifiersWithoutANumericPort() {
-        for (bad in listOf("192.168.1.50", "192.168.1.50:", "host:port")) {
-            assertThrows(IllegalArgumentException::class.java) {
-                PrinterIdentifier.parseNetwork(bad)
-            }
-        }
+    fun networkIdentifiersBracketIpv6Addresses() {
+        assertEquals("192.168.1.50:9100", PrinterIdentifier.network("192.168.1.50", 9100))
+        assertEquals("[fe80::1%wlan0]:9100", PrinterIdentifier.network("fe80::1%wlan0", 9100))
     }
 }

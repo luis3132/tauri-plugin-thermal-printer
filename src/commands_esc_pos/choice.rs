@@ -1,3 +1,5 @@
+use std::ops::RangeInclusive;
+
 /// Looks up the value of an option among the accepted ones, ignoring case.
 ///
 /// An unknown value is an error that lists the accepted ones. Falling back to a
@@ -21,4 +23,19 @@ pub fn parse_choice<T: Copy>(
                 accepted.join(", ")
             )
         })
+}
+
+/// Checks that a numeric option is within the range the command accepts.
+///
+/// Like [`parse_choice`], it does not fall back to a default, which would print
+/// something different from what was asked without any warning.
+pub fn check_range(option: &str, value: u8, range: RangeInclusive<u8>) -> Result<(), String> {
+    if range.contains(&value) {
+        return Ok(());
+    }
+    Err(format!(
+        "Invalid {option} {value}: expected {} to {}",
+        range.start(),
+        range.end()
+    ))
 }

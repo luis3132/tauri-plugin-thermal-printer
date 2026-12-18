@@ -72,8 +72,14 @@ impl<R: Runtime> ThermalPrinter<R> {
     }
 
     fn print_raw_data(&self, identifier: String, data: &[u8]) -> Result<()> {
-        // Held until the native side finishes the job.
+        // Held until the job finishes.
         let _turn = self.queues.wait_turn(&identifier)?;
+
+        #[cfg(target_os = "android")]
+        if let Some(address) = crate::network::NetworkAddress::parse(&identifier) {
+            return Ok(crate::network::print(&address, data)?);
+        }
+
         let _: () = self.handle.run_mobile_plugin(
             "print_raw_data",
             PrintRawRequest {

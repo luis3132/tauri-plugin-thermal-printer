@@ -1,3 +1,4 @@
+use crate::commands_esc_pos::choice::check_range;
 use crate::commands_esc_pos::text::text_type::get_styles_diff;
 use crate::models::print_sections::{Composite as CompositeSection, GlobalStyles};
 
@@ -102,6 +103,8 @@ pub fn process_section(
     if composite.data.is_empty() {
         return Err("Composite data cannot be empty".to_string());
     }
+
+    check_range("Composite width", composite.width, 2..=8)?;
 
     let esc_pos = Composite::new(composite.data.clone())
         .set_symbol_type(composite.symbol_type)

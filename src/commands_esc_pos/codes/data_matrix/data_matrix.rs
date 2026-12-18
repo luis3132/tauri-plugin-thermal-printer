@@ -1,4 +1,5 @@
 use super::data_matrix_size::DataMatrixSize;
+use crate::commands_esc_pos::choice::check_range;
 use crate::models::print_sections::DataMatrixModel;
 
 /// Constructor de comandos para códigos DataMatrix
@@ -89,6 +90,7 @@ impl DataMatrix {
 
 /// Procesa sección DataMatrix del modelo de impresión
 pub fn process_section(data_matrix: &DataMatrixModel) -> Result<Vec<u8>, String> {
+    check_range("DataMatrix size", data_matrix.size, 1..=16)?;
     let size = match data_matrix.size {
         1 => DataMatrixSize::Size1,
         2 => DataMatrixSize::Size2,
