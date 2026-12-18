@@ -77,17 +77,18 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
 - **Solución:** tratar `sent <= 0` como fallo (o reintentar un número limitado de
   veces antes de fallar).
 
-### 1.6 Linux/macOS: errores de `lp` sin motivo
+### 1.6 ✅ Linux/macOS: errores de `lp` sin motivo
 
 - **Archivo:** `src/desktop_printers/unix_base.rs`
 - **Problema:** no se captura el `stderr` de `lp`, así que el error solo dice
   "lp failed with status 1". Si CUPS no está instalado, el error es críptico.
 - **Solución:**
-  - [ ] Usar `.stderr(Stdio::piped())` e incluir el texto en el error.
-  - [ ] Si `lp`/`lpstat` no existe (`ErrorKind::NotFound`), devolver
+  - [x] Usar `.stderr(Stdio::piped())` e incluir el texto en el error.
+  - [x] Si `lp`/`lpstat` no existe (`ErrorKind::NotFound`), devolver
     "CUPS no está instalado".
-  - [ ] Revisar el código de salida de `lpstat`.
-  - [ ] Pasar `--` o validar que el nombre de impresora no empiece por `-`.
+  - [x] Revisar el código de salida de `lpstat`.
+  - [x] Nombres que empiezan por `-`: comprobado que `lp -d` los toma como nombre,
+    no como opción; no hace falta cambiar nada.
 
 ---
 
