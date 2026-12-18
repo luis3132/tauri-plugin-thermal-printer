@@ -41,7 +41,7 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
 - **Criterio de aceptación:** imprimir la imagen de calibración de 80 mm por BLE
   sale completa.
 
-### 1.3 Comandos `async` que bloquean el runtime
+### 1.3 ✅ Comandos `async` que bloquean el runtime
 
 - **Archivo:** `src/commands.rs`
 - **Problema:** `lp`, `WritePrinter` y `run_mobile_plugin` son llamadas bloqueantes
