@@ -71,7 +71,7 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
 - **Criterio de aceptación:** compila y pasa clippy en Windows (lo cubre el CI de
   la fase 2); un error de impresora devuelve un mensaje con el código real.
 
-### 1.5 Android USB: bucle infinito si `bulkTransfer` devuelve 0
+### 1.5 ✅ Android USB: bucle infinito si `bulkTransfer` devuelve 0
 
 - **Archivo:** `android/src/main/java/UsbPrinter.kt:65-69`
 - **Solución:** tratar `sent <= 0` como fallo (o reintentar un número limitado de
