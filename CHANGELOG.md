@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Printing and listing printers no longer hold one of the app's async worker
   threads while they wait for the printer: the work now runs on the runtime's
   blocking thread pool.
+- Linux/macOS: a failed print now reports the reason given by `lp` (for example
+  "The printer or class does not exist") instead of only its exit status or
+  "Broken pipe".
+- Linux/macOS: listing printers returns an error when the CUPS scheduler is not
+  running, instead of an empty list. Having no printers is still an empty list.
+- Linux/macOS: if CUPS is not installed, the error says so.
 
 ## [2.1.6] - 2026-12-16
 
