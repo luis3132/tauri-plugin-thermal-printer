@@ -45,17 +45,20 @@ enum PrinterIdentifier {
   }
 }
 
-/// How a BLE payload is split into writes.
-enum BLEChunking {
+/// How a payload is split into writes.
+enum PayloadChunks {
 
-  /// The characteristic's maximum write length, clamped to 20–180 bytes: 20 is the
+  /// Piece size for network printers: small enough to notice a stalled printer.
+  static let networkSize = 16 * 1024
+
+  /// Piece size for BLE: the characteristic's maximum write length, clamped to 20–180 bytes: 20 is the
   /// BLE 4.0 minimum, and many cheap printers drop data above ~180.
-  static func chunkSize(maximumWriteLength: Int) -> Int {
+  static func bleSize(maximumWriteLength: Int) -> Int {
     max(20, min(maximumWriteLength, 180))
   }
 
   /// Splits `data` into consecutive pieces of at most `size` bytes.
-  static func chunks(of data: Data, size: Int) -> [Data] {
+  static func split(_ data: Data, size: Int) -> [Data] {
     precondition(size > 0, "chunk size must be positive")
     var chunks: [Data] = []
     var offset = 0

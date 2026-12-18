@@ -28,6 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Windows: shared network printers the user is connected to are now listed.
 - Windows: listing printers returns an error when the print spooler is stopped,
   instead of an empty list.
+- iOS: `list_thermal_printers` only worked once; later calls never resolved.
+- iOS: starting a print while another was running left the first call pending forever.
+- iOS: long jobs are no longer cut by a fixed time limit (20 s over BLE, 10 s over the
+  network). A print now fails only if the printer makes no progress for 20 s.
+- iOS BLE: data is no longer lost when the system's write queue is full, and a printer
+  that disconnects midway is reported right away.
 
 ## [2.1.6] - 2026-12-16
 

@@ -6,10 +6,13 @@ import CoreBluetooth
 /// The `identifier` must be `"BLE:<peripheral-uuid>"`, as produced by `BLEDiscovery`
 /// (iOS exposes a per-device UUID, never the hardware MAC address).
 ///
+/// Use one instance per job and retain it until `completion` is called (see `InFlight`).
+///
 /// > Note: the host app's `Info.plist` must declare `NSBluetoothAlwaysUsageDescription`.
 final class BLEPrinter: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
 
   private let queue = DispatchQueue(label: "com.luis3132.thermal_printer.ble.print")
+  private lazy var watchdog = Watchdog(queue: queue)
 
   private var central: CBCentralManager?
   private var targetUUID: UUID?
@@ -18,7 +21,9 @@ final class BLEPrinter: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
   private var writeType: CBCharacteristicWriteType = .withoutResponse
 
   private var payload = Data()
-  private var chunks: [Data] = []
+  private var chunks: ArraySlice<Data> = []
+  private var firstChunkSent = false
+  private var everythingSent = false
   private var completion: ((Error?) -> Void)?
   private var finished = false
 
@@ -34,8 +39,8 @@ final class BLEPrinter: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
       self.completion = completion
       self.central = CBCentralManager(delegate: self, queue: self.queue)
 
-      self.queue.asyncAfter(deadline: .now() + Self.timeoutSeconds) { [weak self] in
-        self?.finish(Self.error("BLE operation timeout"))
+      self.watchdog.restart(after: Self.connectTimeout) { [weak self] in
+        self?.finish(Self.error("BLE connection timeout"))
       }
     }
   }
@@ -43,6 +48,7 @@ final class BLEPrinter: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
   private func finish(_ error: Error?) {
     if finished { return }
     finished = true
+    watchdog.cancel()
     if let peripheral = peripheral {
       central?.cancelPeripheralConnection(peripheral)
     }
@@ -100,6 +106,16 @@ final class BLEPrinter: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     finish(error ?? Self.error("Failed to connect to BLE printer"))
   }
 
+  func centralManager(
+    _ central: CBCentralManager,
+    didDisconnectPeripheral peripheral: CBPeripheral,
+    error: Error?
+  ) {
+    // Not a failure once the whole job is out: reporting one could make the app print it
+    // again. (After `finish`, when we close the connection ourselves, this does nothing.)
+    finish(everythingSent ? nil : error ?? Self.error("The BLE printer disconnected"))
+  }
+
   // MARK: - CBPeripheralDelegate
 
   func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
@@ -146,30 +162,60 @@ final class BLEPrinter: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
 
   private func startWriting(_ peripheral: CBPeripheral, _ characteristic: CBCharacteristic) {
     let mtu = peripheral.maximumWriteValueLength(for: writeType)
-    chunks = BLEChunking.chunks(of: payload, size: BLEChunking.chunkSize(maximumWriteLength: mtu))
+    chunks = PayloadChunks.split(payload, size: PayloadChunks.bleSize(maximumWriteLength: mtu))[...]
 
+    restartStallTimeout()
     writeNext(peripheral, characteristic)
   }
 
   private func writeNext(_ peripheral: CBPeripheral, _ characteristic: CBCharacteristic) {
-    guard !chunks.isEmpty else {
+    if finished { return }
+
+    // Without a response there is no ACK: iOS drops writes made while its queue is full,
+    // so wait for room. The first write always goes out, since the flag may not be set
+    // before it. Also checked after the last chunk, so that it leaves before we close.
+    if writeType == .withoutResponse && firstChunkSent && !peripheral.canSendWriteWithoutResponse {
+      scheduleNextWrite(peripheral, characteristic)
+      return
+    }
+
+    // There was room, or the printer answered: the job is moving.
+    restartStallTimeout()
+
+    guard let chunk = chunks.popFirst() else {
+      everythingSent = true
       // Allow the last packets to flush before tearing down the connection.
       queue.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.finish(nil) }
       return
     }
 
-    let chunk = chunks.removeFirst()
     peripheral.writeValue(chunk, for: characteristic, type: writeType)
+    firstChunkSent = true
 
-    // For writeWithoutResponse there is no ACK callback — pace the stream slightly.
+    // With a response, `didWriteValueFor` continues. Without one, keep a small gap too:
+    // cheap printers lose data when it arrives at full speed.
     if writeType == .withoutResponse {
-      queue.asyncAfter(deadline: .now() + 0.02) { [weak self] in
-        self?.writeNext(peripheral, characteristic)
-      }
+      scheduleNextWrite(peripheral, characteristic)
     }
   }
 
-  private static let timeoutSeconds: TimeInterval = 20.0
+  private func scheduleNextWrite(_ peripheral: CBPeripheral, _ characteristic: CBCharacteristic) {
+    queue.asyncAfter(deadline: .now() + Self.writeInterval) { [weak self] in
+      self?.writeNext(peripheral, characteristic)
+    }
+  }
+
+  private func restartStallTimeout() {
+    watchdog.restart(after: Self.stallTimeout) { [weak self] in
+      self?.finish(Self.error("The BLE printer stopped accepting data"))
+    }
+  }
+
+  /// Limit to find the printer, connect and discover its characteristics.
+  private static let connectTimeout: TimeInterval = 20.0
+  /// Limit without any progress while writing, whatever the size of the job.
+  private static let stallTimeout: TimeInterval = 20.0
+  private static let writeInterval: TimeInterval = 0.02
 
   private static func error(_ message: String) -> NSError {
     NSError(domain: "BLEPrinter", code: -1, userInfo: [NSLocalizedDescriptionKey: message])

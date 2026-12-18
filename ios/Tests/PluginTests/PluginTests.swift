@@ -66,34 +66,34 @@ final class PrinterIdentifierTests: XCTestCase {
   }
 }
 
-final class BLEChunkingTests: XCTestCase {
+final class PayloadChunksTests: XCTestCase {
 
   func testChunkSizeIsClampedBetween20And180() {
-    XCTAssertEqual(BLEChunking.chunkSize(maximumWriteLength: 0), 20)
-    XCTAssertEqual(BLEChunking.chunkSize(maximumWriteLength: 20), 20)
-    XCTAssertEqual(BLEChunking.chunkSize(maximumWriteLength: 100), 100)
-    XCTAssertEqual(BLEChunking.chunkSize(maximumWriteLength: 512), 180)
+    XCTAssertEqual(PayloadChunks.bleSize(maximumWriteLength: 0), 20)
+    XCTAssertEqual(PayloadChunks.bleSize(maximumWriteLength: 20), 20)
+    XCTAssertEqual(PayloadChunks.bleSize(maximumWriteLength: 100), 100)
+    XCTAssertEqual(PayloadChunks.bleSize(maximumWriteLength: 512), 180)
   }
 
   func testSplitsIntoChunksKeepingEveryByteInOrder() {
     let data = Data((0..<250).map { UInt8($0 % 256) })
-    let chunks = BLEChunking.chunks(of: data, size: 100)
+    let chunks = PayloadChunks.split(data, size: 100)
     XCTAssertEqual(chunks.map(\.count), [100, 100, 50])
     XCTAssertEqual(chunks.reduce(Data(), +), data)
   }
 
   func testExactMultipleHasNoEmptyTrailingChunk() {
-    let chunks = BLEChunking.chunks(of: Data(count: 40), size: 20)
+    let chunks = PayloadChunks.split(Data(count: 40), size: 20)
     XCTAssertEqual(chunks.map(\.count), [20, 20])
   }
 
   func testEmptyPayloadHasNoChunks() {
-    XCTAssertTrue(BLEChunking.chunks(of: Data(), size: 20).isEmpty)
+    XCTAssertTrue(PayloadChunks.split(Data(), size: 20).isEmpty)
   }
 
   func testWorksOnDataSlicesThatDoNotStartAtZero() {
     let slice = Data([9, 9, 1, 2, 3, 4, 5]).dropFirst(2)
-    let chunks = BLEChunking.chunks(of: slice, size: 2)
+    let chunks = PayloadChunks.split(slice, size: 2)
     XCTAssertEqual(chunks, [Data([1, 2]), Data([3, 4]), Data([5])])
   }
 }

@@ -19,11 +19,8 @@ class PrintRawArgs: Decodable {
 /// Bluetooth Classic (SPP) and USB are not available to third-party iOS apps.
 class ThermalPrinterPlugin: Plugin {
 
-  // Retained so async discovery/printing is not deallocated mid-flight.
-  private let networkDiscovery = NetworkDiscovery()
-  private let bleDiscovery = BLEDiscovery()
-  private var networkPrinter: NetworkPrinter?
-  private var blePrinter: BLEPrinter?
+  // Each call gets its own discovery/printer object, retained here until it finishes.
+  private let inFlight = InFlight()
 
   // ─────────────────────────────────────────────────────────────
   // list_thermal_printers — Network (Bonjour) + BLE (CoreBluetooth)
@@ -35,13 +32,15 @@ class ThermalPrinterPlugin: Plugin {
     let group = DispatchGroup()
 
     group.enter()
-    networkDiscovery.discover { printers in
+    inFlight.run(NetworkDiscovery(), start: { $0.discover(completion: $1) }) {
+      (printers: [[String: Any]]) in
       lock.lock(); results.append(contentsOf: printers); lock.unlock()
       group.leave()
     }
 
     group.enter()
-    bleDiscovery.discover { printers in
+    inFlight.run(BLEDiscovery(), start: { $0.discover(completion: $1) }) {
+      (printers: [[String: Any]]) in
       lock.lock(); results.append(contentsOf: printers); lock.unlock()
       group.leave()
     }
@@ -65,27 +64,25 @@ class ThermalPrinterPlugin: Plugin {
 
     let identifier = args.identifier
 
+    let completion: (Error?) -> Void = { error in
+      if let error = error {
+        invoke.reject("Print error: \(error.localizedDescription)")
+      } else {
+        invoke.resolve()
+      }
+    }
+
     switch PrinterIdentifier.route(identifier) {
     case .ble:
-      let printer = BLEPrinter()
-      self.blePrinter = printer
-      printer.printRawData(identifier: identifier, data: data) { error in
-        if let error = error {
-          invoke.reject("Print error: \(error.localizedDescription)")
-        } else {
-          invoke.resolve()
-        }
-      }
+      inFlight.run(
+        BLEPrinter(),
+        start: { $0.printRawData(identifier: identifier, data: data, completion: $1) },
+        completion: completion)
     case .network:
-      let printer = NetworkPrinter()
-      self.networkPrinter = printer
-      printer.printRawData(identifier: identifier, data: data) { error in
-        if let error = error {
-          invoke.reject("Print error: \(error.localizedDescription)")
-        } else {
-          invoke.resolve()
-        }
-      }
+      inFlight.run(
+        NetworkPrinter(),
+        start: { $0.printRawData(identifier: identifier, data: data, completion: $1) },
+        completion: completion)
     case nil:
       invoke.reject("Unrecognized printer identifier: \(identifier)")
     }
