@@ -72,7 +72,16 @@ final class NetworkDiscovery: NSObject, NetServiceBrowserDelegate, NetServiceDel
   private func finish() {
     if finished { return }
     finished = true
-    for browser in browsers { browser.stop() }
+    // Their delegate references are unsafe (not weak): clear them, because this object is
+    // released right after finishing.
+    for browser in browsers {
+      browser.delegate = nil
+      browser.stop()
+    }
+    for service in pendingServices {
+      service.delegate = nil
+      service.stop()
+    }
     completion?(Array(results.values))
     completion = nil
   }

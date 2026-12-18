@@ -4,11 +4,27 @@ import Network
 /// Sends a raw ESC/POS payload to a network printer over a RAW/JetDirect TCP socket
 /// (typically port 9100). The `identifier` must be `"<host>:<port>"`, as produced by
 /// `NetworkDiscovery`.
+///
+/// Use one instance per job and retain it until `completion` is called (see `InFlight`).
 final class NetworkPrinter {
 
+  /// Serial: the connection's callbacks and the watchdog run here, one at a time.
+  private let queue = DispatchQueue(label: "com.luis3132.thermal_printer.network.print")
+  private lazy var watchdog = Watchdog(queue: queue)
+  private let connectTimeout: TimeInterval
+  private let stallTimeout: TimeInterval
+
   private var connection: NWConnection?
-  private var finished = false
-  private let lock = NSLock()
+  private var chunks: ArraySlice<Data> = []
+  private var completion: ((Error?) -> Void)?
+
+  /// - Parameters:
+  ///   - connectTimeout: limit to connect to the printer.
+  ///   - stallTimeout: limit for the printer to accept each piece of the job.
+  init(connectTimeout: TimeInterval = 10, stallTimeout: TimeInterval = 20) {
+    self.connectTimeout = connectTimeout
+    self.stallTimeout = stallTimeout
+  }
 
   func printRawData(identifier: String, data: Data, completion: @escaping (Error?) -> Void) {
     let hostPart: String
@@ -29,43 +45,56 @@ final class NetworkPrinter {
       return
     }
 
-    let connection = NWConnection(host: NWEndpoint.Host(hostPart), port: port, using: .tcp)
-    self.connection = connection
+    queue.async {
+      self.completion = completion
+      self.chunks = PayloadChunks.split(data, size: PayloadChunks.networkSize)[...]
 
-    let finish: (Error?) -> Void = { [weak self] error in
-      guard let self = self else { return }
-      self.lock.lock()
-      if self.finished { self.lock.unlock(); return }
-      self.finished = true
-      self.lock.unlock()
-      connection.cancel()
-      completion(error)
-    }
-
-    connection.stateUpdateHandler = { state in
-      switch state {
-      case .ready:
-        connection.send(content: data, completion: .contentProcessed { sendError in
-          finish(sendError)
-        })
-      case .failed(let error):
-        finish(error)
-      case .cancelled:
-        break
-      default:
-        break
+      let connection = NWConnection(host: NWEndpoint.Host(hostPart), port: port, using: .tcp)
+      self.connection = connection
+      connection.stateUpdateHandler = { [weak self] state in
+        switch state {
+        case .ready:
+          self?.sendNext()
+        case .failed(let error):
+          self?.finish(error)
+        default:
+          break
+        }
       }
-    }
 
-    // Guard against a connection that never becomes ready.
-    DispatchQueue.global().asyncAfter(deadline: .now() + Self.timeoutSeconds) {
-      finish(Self.error("Network connection timeout"))
+      self.watchdog.restart(after: self.connectTimeout) { [weak self] in
+        self?.finish(Self.error("Network connection timeout"))
+      }
+      connection.start(queue: self.queue)
     }
-
-    connection.start(queue: .global())
   }
 
-  private static let timeoutSeconds: TimeInterval = 10.0
+  private func sendNext() {
+    guard completion != nil else { return }
+    guard let chunk = chunks.popFirst() else {
+      finish(nil)
+      return
+    }
+
+    watchdog.restart(after: stallTimeout) { [weak self] in
+      self?.finish(Self.error("The network printer stopped accepting data"))
+    }
+    connection?.send(content: chunk, completion: .contentProcessed { [weak self] error in
+      if let error = error {
+        self?.finish(error)
+      } else {
+        self?.sendNext()
+      }
+    })
+  }
+
+  private func finish(_ error: Error?) {
+    guard let completion = completion else { return }
+    self.completion = nil
+    watchdog.cancel()
+    connection?.cancel()
+    completion(error)
+  }
 
   private static func error(_ message: String) -> NSError {
     NSError(domain: "NetworkPrinter", code: -1, userInfo: [NSLocalizedDescriptionKey: message])

@@ -13,7 +13,7 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
 
 ## Fase 1 — Bugs (patch, sin cambios de API)
 
-### 1.1 iOS: impresiones concurrentes dejan la promesa colgada
+### 1.1 ✅ iOS: impresiones concurrentes dejan la promesa colgada
 
 - **Archivos:** `ios/Sources/ThermalPrinterPlugin.swift:68-79`,
   `ios/Sources/BLEPrinter.swift`, `ios/Sources/NetworkPrinter.swift`
@@ -26,8 +26,13 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
   retenga a sí misma hasta llamar a `completion`.
 - **Criterio de aceptación:** dos `print_thermal_printer` lanzados a la vez se
   resuelven (o fallan) los dos.
+- **Hecho:** cada impresión y cada búsqueda usa su propio objeto, retenido por
+  `InFlight` hasta que termina. Esto arregla además que `list_thermal_printers` solo
+  funcionara la primera vez: los objetos de búsqueda se reutilizaban ya terminados.
+- **Pendiente (fase 4):** dos trabajos simultáneos a la misma impresora BLE pueden
+  mezclarse; hace falta la cola por impresora.
 
-### 1.2 iOS BLE: los trabajos grandes se cortan
+### 1.2 ✅ iOS BLE: los trabajos grandes se cortan
 
 - **Archivo:** `ios/Sources/BLEPrinter.swift:38,148-180`
 - **Problema:** el timeout de 20 s cubre toda la operación, escritura incluida. Con
@@ -40,6 +45,12 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
     delegado `peripheralIsReady(toSendWriteWithoutResponse:)` en vez del retraso fijo.
 - **Criterio de aceptación:** imprimir la imagen de calibración de 80 mm por BLE
   sale completa.
+- **Hecho:** en vez de un timeout proporcional, uno de inactividad (`Watchdog`): solo
+  falla si la impresora no avanza en 20 s. Aplica también a la impresión por red, que
+  tenía el mismo problema. El retraso de 20 ms se mantiene, además de
+  `canSendWriteWithoutResponse`, porque las impresoras baratas pierden datos a toda
+  velocidad.
+- **Falta comprobar** el criterio de aceptación con una impresora BLE real.
 
 ### 1.3 ✅ Comandos `async` que bloquean el runtime
 
