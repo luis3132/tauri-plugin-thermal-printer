@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Linux/macOS: listing printers returns an error when the CUPS scheduler is not
   running, instead of an empty list. Having no printers is still an empty list.
 - Linux/macOS: if CUPS is not installed, the error says so.
+- Android USB: a printer that stops accepting data no longer leaves the print
+  stuck forever; it fails and reports how many bytes were sent.
 
 ## [2.1.6] - 2026-12-16
 

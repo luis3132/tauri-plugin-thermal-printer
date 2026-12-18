@@ -57,16 +57,8 @@ class UsbPrinter(private val context: Context) {
             }
 
             Log.d(TAG, "Sending ${data.size} bytes over USB to $identifier")
-            var offset = 0
-            val chunkSize = 16384
-            while (offset < data.size) {
-                val len = minOf(chunkSize, data.size - offset)
-                val chunk = data.copyOfRange(offset, offset + len)
-                val sent = connection.bulkTransfer(endpoint, chunk, len, TRANSFER_TIMEOUT_MS)
-                if (sent < 0) {
-                    throw IllegalStateException("USB bulkTransfer failed at offset $offset")
-                }
-                offset += sent
+            sendInChunks(data) { chunk ->
+                connection.bulkTransfer(endpoint, chunk, chunk.size, TRANSFER_TIMEOUT_MS)
             }
             Log.d(TAG, "USB print complete")
         } finally {
@@ -132,10 +124,30 @@ class UsbPrinter(private val context: Context) {
         }
     }
 
-    companion object {
+    internal companion object {
+        internal const val CHUNK_SIZE = 16384
         private const val USB_CLASS_PRINTER = 7
         private const val TRANSFER_TIMEOUT_MS = 5000
         private const val PERMISSION_TIMEOUT_SECONDS = 30L
         private const val ACTION_USB_PERMISSION = "com.luis3132.thermal_printer.USB_PERMISSION"
+
+        /**
+         * Sends [data] through [transfer], which returns how many bytes it accepted. A
+         * partial transfer continues from where it stopped. Zero is a failure like a
+         * negative result: no progress was made, and retrying could loop forever.
+         */
+        internal fun sendInChunks(data: ByteArray, transfer: (ByteArray) -> Int) {
+            var offset = 0
+            while (offset < data.size) {
+                val end = minOf(offset + CHUNK_SIZE, data.size)
+                val sent = transfer(data.copyOfRange(offset, end))
+                if (sent <= 0) {
+                    throw IllegalStateException(
+                        "USB transfer failed after $offset of ${data.size} bytes (result $sent)"
+                    )
+                }
+                offset += sent
+            }
+        }
     }
 }
