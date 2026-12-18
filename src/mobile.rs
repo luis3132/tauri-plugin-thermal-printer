@@ -10,6 +10,7 @@ use crate::models::*;
 use crate::printer_queue::PrinterQueues;
 use crate::process::process_print::ProcessPrint;
 use crate::process::process_print_test::TestPrinter;
+use crate::status;
 
 #[derive(Debug, serde::Deserialize)]
 pub struct PrintersResponse {
@@ -22,6 +23,16 @@ struct PrintRawRequest {
     /// Final ESC/POS payload, Base64-encoded for a compact bridge transport.
     /// The Kotlin side decodes it back to the exact same bytes before sending.
     data: String,
+}
+
+#[derive(Debug, serde::Serialize)]
+struct StatusRequest<'a> {
+    identifier: &'a str,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct StatusResponse {
+    replies: [i32; 4],
 }
 
 #[cfg(target_os = "ios")]
@@ -71,9 +82,35 @@ impl<R: Runtime> ThermalPrinter<R> {
         self.print_raw_data(print_job_request.printer_info.printer, &data)
     }
 
+    pub fn get_thermal_printer_status(&self, printer: &str) -> Result<PrinterStatus> {
+        let _turn = self.queues.wait_turn(printer)?;
+
+        #[cfg(target_os = "android")]
+        if let Some(address) = crate::network::NetworkAddress::parse(printer) {
+            return Ok(status::interpret(crate::network::read_status(&address)?)?);
+        }
+
+        let response: StatusResponse = self.handle.run_mobile_plugin(
+            "read_status",
+            StatusRequest {
+                identifier: printer,
+            },
+        )?;
+        // Anything that is not a byte (-1) stands for a missing answer.
+        Ok(status::interpret(
+            response.replies.map(|reply| u8::try_from(reply).ok()),
+        )?)
+    }
+
     fn print_raw_data(&self, identifier: String, data: &[u8]) -> Result<()> {
-        // Held until the native side finishes the job.
+        // Held until the job finishes.
         let _turn = self.queues.wait_turn(&identifier)?;
+
+        #[cfg(target_os = "android")]
+        if let Some(address) = crate::network::NetworkAddress::parse(&identifier) {
+            return Ok(crate::network::print(&address, data)?);
+        }
+
         let _: () = self.handle.run_mobile_plugin(
             "print_raw_data",
             PrintRawRequest {

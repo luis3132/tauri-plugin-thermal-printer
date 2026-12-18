@@ -1,4 +1,5 @@
 import {
+  get_thermal_printer_status,
   list_thermal_printers,
   print_thermal_printer,
   test_thermal_printer,
@@ -100,4 +101,10 @@ export function printSections(label, sections) {
 
 export function printTest(label, flags) {
   return run(label, () => test_thermal_printer({ printer_info: buildRequest([]), ...flags }))
+}
+
+export function readStatus() {
+  return run('Estado', async () => {
+    log('info', `Estado: ${JSON.stringify(await get_thermal_printer_status(currentTarget()))}`)
+  })
 }

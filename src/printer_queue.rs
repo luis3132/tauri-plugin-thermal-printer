@@ -10,8 +10,9 @@ const STUCK_AFTER: Duration = Duration::from_secs(5 * 60);
 /// One queue per printer, so that jobs sent at the same time to the same printer run
 /// one after another, in order. Jobs for different printers do not wait for each other.
 ///
-/// On mobile every job opens its own connection: over Bluetooth, two at once compete for
-/// it or mix on paper. On desktop, the system's print spooler already does this.
+/// Every job sent directly to a printer opens its own connection: two at once compete for
+/// it or mix on paper. Not needed on desktop for the system's printers, which already have
+/// their own queue.
 pub(crate) struct PrinterQueues {
     state: Mutex<State>,
     changed: Condvar,

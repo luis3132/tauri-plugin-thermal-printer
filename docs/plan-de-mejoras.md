@@ -164,8 +164,8 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
   (`parse_choice`), y las mayúsculas dan igual.
 - **Pendiente para la 3.0:** los campos siguen siendo `String`. Cambiarlos a enums
   rompería la compilación de las apps que usan los modelos desde Rust.
-- **Pendiente:** los números fuera de rango (por ejemplo `size: 20` en un QR) siguen
-  usando el valor por defecto sin avisar.
+- **Hecho también:** los números fuera de rango (por ejemplo `size: 20` en un QR) dan
+  error en vez de usar el valor por defecto (`check_range`).
 
 ### 3.3 ✅ Límites al decodificar imágenes
 
@@ -180,7 +180,7 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
 
 ## Fase 4 — Features nuevas
 
-- [ ] **Impresión directa por TCP en escritorio.** Si el identificador es
+- [x] **Impresión directa por TCP en escritorio.** Si el identificador es
   `host:port` (por ejemplo `192.168.1.50:9100`), abrir un `TcpStream` sin pasar por
   CUPS o el spooler. Así escritorio queda igual que Android e iOS. Es la mejora de
   más valor para el usuario final.
@@ -188,11 +188,11 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
   (sobre todo Bluetooth, donde dos trabajos compiten por el socket). Hecho en Rust
   (`PrinterQueues`) para Android e iOS; en escritorio ya lo hace el sistema. En
   Android, usar a la vez el nombre y la MAC de una misma impresora crea dos colas.
-- [ ] **Android: hostnames e IPv6.** `networkRegex` en `Thermal_Printer_Plugin.kt`
+- [x] **Android: hostnames e IPv6.** `networkRegex` en `Thermal_Printer_Plugin.kt`
   solo acepta IPv4 con puerto; `impresora.local:9100` o IPv6 no funcionan.
-- [ ] **Estado real de la impresora** (papel, tapa, errores) con `DLE EOT n`, que
+- [x] **Estado real de la impresora** (papel, tapa, errores) con `DLE EOT n`, que
   ya se usa en Bluetooth para confirmar la entrega.
-- [ ] **Documentar en el README** que `setLogo` (`FS q`) escribe en la memoria flash
+- [x] **Documentar en el README** que `setLogo` (`FS q`) escribe en la memoria flash
   de la impresora y que usarlo en cada ticket la desgasta.
 
 ---

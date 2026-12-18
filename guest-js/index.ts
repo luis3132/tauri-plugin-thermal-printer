@@ -935,6 +935,9 @@ export function logo(key_code: number = 1, mode: ImageMode = 'normal'): PrintSec
  * Creates a Logo section that stores an image as the NV logo (`FS q`) instead of
  * printing. The image is downloaded to the printer's non-volatile memory (key code
  * 1) and can later be printed with `logo()`. `key_code`/`mode` are ignored here.
+ *
+ * Send it once, when setting up the printer, and not on every ticket: it writes to
+ * the printer's flash memory, which wears out. For one-off images use `image()`.
  */
 export function setLogo(
   data: string,
@@ -974,6 +977,37 @@ export async function print_thermal_printer(printJobRequest: PrintJobRequest): P
  */
 export async function list_thermal_printers(): Promise<PrinterInfo[]> {
   return await invoke<PrinterInfo[]>('plugin:thermal-printer|list_thermal_printers')
+}
+
+/** Roll state reported by the printer. Printers without a "low" sensor never report it. */
+export type PaperStatus = 'ok' | 'low' | 'out'
+
+/**
+ * What the printer says about itself. A field is `null` when the printer did not
+ * answer that part: many generic printers only support some of them.
+ */
+export interface PrinterStatus {
+  /** Ready to print. `false` if, for example, it has no paper or its cover is open. */
+  online: boolean | null
+  paper: PaperStatus | null
+  cover_open: boolean | null
+  /** A fault, such as a jammed cutter or an overheated head. */
+  error: boolean | null
+}
+
+/**
+ * Asks the printer for its current status (`DLE EOT`). Takes the same value as the
+ * `printer` field of a print job.
+ *
+ * On desktop it only works with network printers used directly (`"host:port"`),
+ * because the system does not let apps read from its own printers.
+ * @throws {string} Error message if the printer cannot be reached, does not answer or
+ * cannot report its status.
+ */
+export async function get_thermal_printer_status(printer: string): Promise<PrinterStatus> {
+  return await invoke<PrinterStatus>('plugin:thermal-printer|get_thermal_printer_status', {
+    printer,
+  })
 }
 
 /**

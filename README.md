@@ -23,6 +23,7 @@ This plugin provides thermal printer functionality for Tauri applications, allow
   - [Permission](#permission)
 - [Functions](#functions)
   - [List Printers](#list-printers)
+  - [Printer Status](#printer-status)
   - [Test Printer](#test-printer)
   - [Print Document](#print-document)
   - [Paper Size Helpers (TypeScript)](#paper-size-helpers-typescript)
@@ -105,6 +106,7 @@ pub fn generate_document(&mut self, print_job: &PrintJobRequest) -> Result<Vec<u
 - **Linux/macOS**: Uses CUPS system (`lpstat`, `lp` commands)
 - **Windows**: Uses WinAPI (Windows API) to directly access system printers via functions such as EnumPrintersW for listing printers, OpenPrinterW for opening printer handles, and WritePrinter for sending raw data
 - **Android**: Kotlin plugin with Bluetooth SPP and USB printer discovery and printing
+- **Network** (`src/network.rs`): on desktop and Android, a `host:port` printer gets the data directly over a RAW/JetDirect TCP socket, without the system's print service. iOS does the same natively
 
 ### Workflow
 
@@ -123,7 +125,6 @@ pub fn generate_document(&mut self, print_job: &PrintJobRequest) -> Result<Vec<u
 3. **Kotlin plugin** decodes the payload and routes by the `identifier` format:
    - MAC address → **Bluetooth SPP / RFCOMM** (with reflection fallback for cheap POS printers)
    - `VID:/PID:` → **USB** (`bulkTransfer`, runtime permission dialog)
-   - `host:port` → **Network** (RAW/JetDirect TCP socket, port 9100)
 4. **Thermal Printer** interprets ESC/POS commands and prints
 
 #### Print Structure Example:
@@ -176,6 +177,13 @@ The plugin translates all sections into **ESC/POS** (Escape Sequence for Point o
 | USB        | ✅    | ✅    | ✅      | ✅      | ❌  |
 | Network    | ✅    | ✅    | ✅      | ✅      | ✅  |
 | Bluetooth  | ❌    | ❌    | ❌      | ✅ (Classic SPP) | ✅ (BLE only) |
+
+> **Network printers on desktop**: there are two ways to print.
+>
+> - **Directly**: set `printer` to `"<host>:<port>"` (e.g. `"192.168.1.100:9100"`). Nothing has to be installed in the system. These printers do not appear in `list_thermal_printers`, so your app must know the address.
+> - **Through the system**: install the printer in CUPS or Windows and use its name, as with a USB one.
+>
+> On every platform the host can be an IPv4 address, a host name (`"printer.local:9100"`) or an IPv6 address in brackets (`"[fe80::1]:9100"`).
 
 > **Android note**: The plugin auto-routes by the format of the `printer` field in `PrintJobRequest`, so use the exact `identifier` returned by `list_thermal_printers`:
 >
@@ -241,7 +249,8 @@ Modify the file in /file/to/project/capabilities/default.json, and add:
     "core:default",
     "thermal-printer:allow-list-thermal-printers",
     "thermal-printer:allow-print-thermal-printer",
-    "thermal-printer:allow-test-thermal-printer"
+    "thermal-printer:allow-test-thermal-printer",
+    "thermal-printer:allow-get-thermal-printer-status"
   ]
 }
 ```
@@ -309,6 +318,45 @@ try {
 - `interface_type` (string): Interface type (e.g., "USB", "NETWORK")
 - `identifier` (string): Unique identifier (e.g., USB path or IP:PORT)
 - `status` (string): Current status (e.g., "IDLE", "BUSY")
+
+---
+
+### Printer Status
+
+Ask the printer itself whether it is ready, has paper or has its cover open. It takes the same value as the `printer` field of a print job.
+
+#### Request:
+```typescript
+import { get_thermal_printer_status } from "tauri-plugin-thermal-printer";
+
+try {
+  const status = await get_thermal_printer_status("192.168.1.100:9100");
+  if (status.paper === "out") console.log("No paper");
+} catch (error) {
+  console.log("Could not read the status: " + error);
+}
+```
+
+#### Response
+```json
+{ "online": true, "paper": "ok", "cover_open": false, "error": false }
+```
+
+- `online` (boolean | null): Ready to print. `false` if, for example, it has no paper or its cover is open
+- `paper` (string | null): `"ok"` | `"low"` | `"out"`. Printers without a near-end sensor never report `"low"`
+- `cover_open` (boolean | null): The cover is open
+- `error` (boolean | null): A fault, such as a jammed cutter or an overheated head
+
+A field is `null` when the printer does not answer that part: many generic printers only support some of them. If it answers nothing, the call throws.
+
+| Connection | Available |
+| ---------- | --------- |
+| Network, as `"host:port"` | Every platform |
+| Bluetooth (Android), BLE (iOS) | Yes, if the printer can send data back |
+| USB (Android) | Yes, if the printer can send data back |
+| Printers installed in CUPS or Windows | No: the system does not let apps read from them. Use `status` from `list_thermal_printers` |
+
+If the printer is busy with a job from this app, the call waits for it to finish.
 
 ---
 
@@ -422,7 +470,7 @@ Returns `Promise<void>`. Resolves when printing completes successfully. **Throws
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `printer` | string | ✅ Yes | Printer name |
+| `printer` | string | ✅ Yes | Printer name on desktop, or its `identifier` on Android and iOS. A network printer can be `"<host>:<port>"` on every platform — see [Supported Connections](#supported-connections) |
 | `paper_size` | PaperSize | ❌ No | Paper size (default: `"Mm80"`) — see [Paper Sizes](#paper-sizes) |
 | `options` | CodePage | ✅ Yes | Required ESC/POS page selection plus host-side encoding strategy — see [CodePage](#codepage) |
 | `sections` | array | ✅ Yes | Array of sections to print (see [Section Types](#section-types)) |
@@ -501,7 +549,8 @@ try {
 ```
 
 Options with a fixed set of values (`align`, `size`, `barcode_type`, `mode`…) ignore case, and
-any other value is an error: nothing is printed.
+any other value is an error: nothing is printed. The same goes for numbers outside the range
+given for each field, such as a QR `size` of 20.
 
 On Android and iOS, jobs sent to the same printer at the same time are printed one after
 another. A job fails with `"The printer is still busy with a previous job"` if the one printing
@@ -844,7 +893,7 @@ Prints a barcode.
 
 - `data` (string, required): Barcode data. **Must not be empty.** Numeric-only types (`UPC-A`, `UPC-E`, `EAN13`, `EAN8`, `ITF`, `GS1-DATABAR-OMNI`, `GS1-DATABAR-TRUNCATED`, `GS1-DATABAR-LIMITED`) only accept digit characters — the backend will throw an error otherwise.
 - `barcode_type` (string, required): `"UPC-A"` | `"UPC-E"` | `"EAN13"` | `"EAN8"` | `"CODE39"` | `"ITF"` | `"CODABAR"` | `"CODE93"` | `"CODE128"` | `"GS1-128"` | `"GS1-DATABAR-OMNI"` | `"GS1-DATABAR-TRUNCATED"` | `"GS1-DATABAR-LIMITED"` | `"GS1-DATABAR-EXPANDED"`
-- `width` (number, required): Module width (1–6)
+- `width` (number, required): Module width (2–6)
 - `height` (number, required): Height in dots (must be > 0)
 - `text_position` (string, required): `"none"` | `"above"` | `"below"` | `"both"`
 - `align` (string, optional): `"left"` | `"center"` | `"right"` (default: current global alignment)
@@ -993,10 +1042,10 @@ Prints a PDF417 code.
 ```
 
 - `data` (string, required): PDF417 data
-- `columns` (number, required): Number of data columns
-- `rows` (number, required): Number of data rows
-- `width` (number, required): Module width
-- `height` (number, required): Module height
+- `columns` (number, required): Number of data columns (1–30), `0` = automatic
+- `rows` (number, required): Number of data rows (3–90), `0` = automatic
+- `width` (number, required): Module width (2–8)
+- `height` (number, required): Module height (2–8)
 - `error_correction` (number, required): Error correction level (0-8)
 
 **Helper:**
@@ -1154,6 +1203,12 @@ Prints a logo previously stored in the printer's non-volatile (NV) memory (`FS p
 - `key_code` (number, optional): NV logo key code (1-255). Defaults to `1`. Ignored when `set_logo` is present.
 - `mode` (string, optional): Print mode ("normal", "double_width", "double_height", "quadruple"). Defaults to `"normal"`. Ignored when `set_logo` is present.
 - `set_logo` (image, optional): When present, **stores** this image as the NV logo (`FS q`) instead of printing. It takes priority: `key_code`/`mode` are ignored and nothing is printed. The image is downloaded to the printer's NV memory (key code `1`) and can later be printed with a `Logo` section without `set_logo`.
+
+> **⚠️ Do not store the logo on every ticket.** `set_logo` (and the `setLogo()` helper) writes to
+> the printer's flash memory, which wears out after a limited number of writes; Epson, for
+> example, advises against writing more than 10 times a day. Store it once, when you set up the
+> printer, and print it from then on with `logo()`. To print a different image on each ticket,
+> use an `Image` section, which does not write to that memory.
 
 Storing a logo (send once; it survives power-off):
 

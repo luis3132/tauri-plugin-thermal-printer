@@ -7,6 +7,7 @@ Default permissions for the plugin
 - `allow-print-thermal-printer`
 - `allow-list-thermal-printers`
 - `allow-test-thermal-printer`
+- `allow-get-thermal-printer-status`
 
 ## Permission Table
 
@@ -16,6 +17,32 @@ Default permissions for the plugin
 <th>Description</th>
 </tr>
 
+
+<tr>
+<td>
+
+`thermal-printer:allow-get-thermal-printer-status`
+
+</td>
+<td>
+
+Enables the get_thermal_printer_status command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`thermal-printer:deny-get-thermal-printer-status`
+
+</td>
+<td>
+
+Denies the get_thermal_printer_status command without any pre-configured scope.
+
+</td>
+</tr>
 
 <tr>
 <td>

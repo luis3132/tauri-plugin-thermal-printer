@@ -20,9 +20,11 @@ mod commands_esc_pos;
 mod desktop_printers;
 mod error;
 mod models;
-#[cfg(any(mobile, test))]
+#[cfg(not(target_os = "ios"))]
+mod network;
 mod printer_queue;
 mod process;
+mod status;
 
 #[cfg(test)]
 mod test;
@@ -51,7 +53,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
         .invoke_handler(tauri::generate_handler![
             commands::print_thermal_printer,
             commands::list_thermal_printers,
-            commands::test_thermal_printer
+            commands::test_thermal_printer,
+            commands::get_thermal_printer_status
         ])
         .setup(|app, api| {
             #[cfg(mobile)]

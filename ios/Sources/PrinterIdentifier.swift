@@ -33,11 +33,15 @@ enum PrinterIdentifier {
   }
 
   /// `"192.168.1.50:9100"` → `("192.168.1.50", 9100)`. Splits on the last `:`.
+  /// IPv6 addresses go in brackets, as in `"[fe80::1]:9100"`, but also work without them.
   static func networkEndpoint(_ identifier: String) -> Result<(host: String, port: UInt16), NetworkError> {
     guard let separator = identifier.lastIndex(of: ":") else {
       return .failure(.missingSeparator)
     }
-    let host = String(identifier[identifier.startIndex..<separator])
+    var host = String(identifier[identifier.startIndex..<separator])
+    if host.hasPrefix("[") && host.hasSuffix("]") {
+      host = String(host.dropFirst().dropLast())
+    }
     guard let port = UInt16(identifier[identifier.index(after: separator)...]) else {
       return .failure(.invalidPort)
     }

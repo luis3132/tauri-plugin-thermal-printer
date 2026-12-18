@@ -235,10 +235,10 @@ impl PrinterControl {
 
     /// Procesa sección Drawer
     pub fn process_drawer(drawer: &Drawer) -> Result<Vec<u8>, String> {
-        if drawer.pin == 2 {
-            Ok(Self::open_cash_drawer_pin2(drawer.pulse_time))
-        } else {
-            Ok(Self::open_cash_drawer_pin5(drawer.pulse_time))
+        match drawer.pin {
+            2 => Ok(Self::open_cash_drawer_pin2(drawer.pulse_time)),
+            5 => Ok(Self::open_cash_drawer_pin5(drawer.pulse_time)),
+            pin => Err(format!("Invalid drawer pin {pin}: expected 2 or 5")),
         }
     }
 

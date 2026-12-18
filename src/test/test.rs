@@ -754,6 +754,91 @@ fn unknown_option_values_are_rejected() {
 }
 
 #[test]
+fn out_of_range_numbers_are_rejected() {
+    // Sección válida, y por cada campo los valores fuera de rango junto a los límites.
+    let cases = [
+        (
+            json!({ "Qr": { "data": "x", "size": 6, "error_correction": "M", "model": 2 } }),
+            vec![
+                ("size", vec![0, 17], vec![1, 16]),
+                ("model", vec![0, 3], vec![1, 2]),
+            ],
+        ),
+        (
+            json!({ "Barcode": { "data": "123", "barcode_type": "CODE128", "width": 2,
+                "height": 50, "text_position": "none" } }),
+            vec![("width", vec![1, 7], vec![2, 6])],
+        ),
+        (
+            json!({ "DataMatrix": { "data": "x", "size": 6 } }),
+            vec![("size", vec![0, 17], vec![1, 16])],
+        ),
+        (
+            json!({ "Pdf417": { "data": "x", "columns": 0, "rows": 0, "width": 2, "height": 3,
+                "error_correction": 2 } }),
+            vec![
+                ("columns", vec![31], vec![0, 30]),
+                ("rows", vec![1, 2, 91], vec![0, 3, 90]),
+                ("width", vec![1, 9], vec![2, 8]),
+                ("height", vec![1, 9], vec![2, 8]),
+                ("error_correction", vec![9], vec![0, 8]),
+            ],
+        ),
+        (
+            json!({ "Aztec": { "data": "x", "mode": 0, "layers": 0, "size": 3,
+                "error_correction": 23 } }),
+            vec![
+                ("mode", vec![2], vec![0, 1]),
+                ("layers", vec![33], vec![0, 32]),
+                ("size", vec![1, 17], vec![2, 16]),
+                ("error_correction", vec![4, 96], vec![5, 95]),
+            ],
+        ),
+        (
+            json!({ "Gs1Databar2d": { "data": "1", "databar_type": "STACKED", "width": 2 } }),
+            vec![("width", vec![1, 9], vec![2, 8])],
+        ),
+        (
+            json!({ "MaxiCode": { "data": "x", "mode": 4 } }),
+            vec![("mode", vec![1, 7], vec![2, 6])],
+        ),
+        (
+            json!({ "Composite": { "data": "x", "symbol_type": 48, "width": 2 } }),
+            vec![("width", vec![1, 9], vec![2, 8])],
+        ),
+        (
+            json!({ "Logo": { "key_code": 1 } }),
+            vec![("key_code", vec![0], vec![1, 255])],
+        ),
+        (
+            json!({ "Drawer": { "pin": 2, "pulse_time": 100 } }),
+            vec![("pin", vec![0, 1, 3, 4, 6], vec![2, 5])],
+        ),
+    ];
+    for (section, fields) in cases {
+        let kind = section.as_object().unwrap().keys().next().unwrap().clone();
+        let with = |field: &str, value: i32| {
+            let mut section = section.clone();
+            section[&kind][field] = json!(value);
+            section
+        };
+        for (field, invalid, valid) in fields {
+            for value in invalid {
+                let error = section_error(with(field, value));
+                assert!(
+                    error.starts_with("Invalid ")
+                        && error.contains(&format!("{field} {value}: expected")),
+                    "{kind}.{field}={value}: {error}"
+                );
+            }
+            for value in valid {
+                section_bytes(with(field, value));
+            }
+        }
+    }
+}
+
+#[test]
 fn option_values_ignore_case() {
     assert_eq!(
         section_bytes(json!({ "Cut": { "mode": "FULL", "feed": 0 } })),

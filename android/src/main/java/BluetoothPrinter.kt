@@ -28,7 +28,38 @@ class BluetoothPrinter(private val context: Context) {
         manager?.adapter
     }
 
-    fun printRawData(macAddress: String, data: ByteArray) {
+    fun printRawData(macAddress: String, data: ByteArray) = withSocket(macAddress) { socket ->
+        Log.d(TAG, "Connected, sending ${data.size} bytes")
+        val started = System.currentTimeMillis()
+        val out = socket.outputStream
+        var offset = 0
+        while (offset < data.size) {
+            val len = minOf(WRITE_CHUNK_SIZE, data.size - offset)
+            out.write(data, offset, len)
+            out.flush()
+            offset += len
+        }
+        waitUntilDelivered(socket, data.size)
+        Log.d(TAG, "Print complete in ${System.currentTimeMillis() - started} ms")
+    }
+
+    /** Answers to the status requests (see [PrinterStatusReader]). */
+    fun readStatus(macAddress: String): List<Int> = withSocket(macAddress) { socket ->
+        PrinterStatusReader.read(
+            send = { request ->
+                socket.outputStream.write(request)
+                socket.outputStream.flush()
+            },
+            receive = {
+                val buffer = ByteArray(socket.inputStream.available())
+                // `read` would block with nothing available.
+                if (buffer.isEmpty()) buffer
+                else buffer.copyOf(socket.inputStream.read(buffer).coerceAtLeast(0))
+            }
+        )
+    }
+
+    private fun <T> withSocket(macAddress: String, use: (BluetoothSocket) -> T): T {
         val adapter = bluetoothAdapter
             ?: throw IllegalStateException("Bluetooth adapter not available")
 
@@ -46,25 +77,14 @@ class BluetoothPrinter(private val context: Context) {
             }
         }
 
-        Log.d(TAG, "Connecting to $macAddress (${data.size} bytes)")
+        Log.d(TAG, "Connecting to $macAddress")
         val device = adapter.getRemoteDevice(macAddress)
         // Discovery slows down / breaks an active RFCOMM connection.
         adapter.cancelDiscovery()
 
         val socket = connectSocket(device)
         try {
-            Log.d(TAG, "Connected, sending ${data.size} bytes")
-            val started = System.currentTimeMillis()
-            val out = socket.outputStream
-            var offset = 0
-            while (offset < data.size) {
-                val len = minOf(WRITE_CHUNK_SIZE, data.size - offset)
-                out.write(data, offset, len)
-                out.flush()
-                offset += len
-            }
-            waitUntilDelivered(socket, data.size)
-            Log.d(TAG, "Print complete in ${System.currentTimeMillis() - started} ms")
+            return use(socket)
         } finally {
             try { socket.close() } catch (_: Exception) {}
         }
