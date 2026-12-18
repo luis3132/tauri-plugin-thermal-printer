@@ -1,13 +1,11 @@
 use std::ffi::OsStr;
+use std::io::{Error, ErrorKind};
 use std::os::windows::ffi::OsStrExt;
 use std::ptr;
 use winapi::shared::minwindef::{DWORD, LPVOID};
-use winapi::um::winnt::LPWSTR;
-use winapi::um::winspool::DOC_INFO_1W;
-use winapi::um::winspool::{
-    ClosePrinter, EndDocPrinter, EndPagePrinter, EnumPrintersW, OpenPrinterW, StartDocPrinterW,
-    StartPagePrinter, WritePrinter, PRINTER_ENUM_LOCAL, PRINTER_INFO_2W,
-};
+use winapi::shared::winerror::ERROR_INSUFFICIENT_BUFFER;
+use winapi::um::winnt::{HANDLE, LPWSTR};
+use winapi::um::winspool::*;
 
 use crate::PrinterInfo;
 
@@ -27,109 +25,127 @@ fn get_interface_type(port_name: &str) -> String {
     }
 }
 
-pub fn get_printers_info_win() -> Result<Vec<PrinterInfo>, Box<dyn std::error::Error>> {
-    let mut printers = Vec::new();
+/// Text for each `PRINTER_STATUS_*` bit, most important first: what stops the printer,
+/// then what needs attention, then what it is doing.
+const STATUS_BY_PRIORITY: &[(DWORD, &str)] = &[
+    (PRINTER_STATUS_OFFLINE, "Offline"),
+    (PRINTER_STATUS_NOT_AVAILABLE, "Not Available"),
+    (PRINTER_STATUS_SERVER_UNKNOWN, "Server Unknown"),
+    (PRINTER_STATUS_PAPER_JAM, "Paper Jam"),
+    (PRINTER_STATUS_PAPER_OUT, "Paper Out"),
+    (PRINTER_STATUS_DOOR_OPEN, "Offline"),
+    (PRINTER_STATUS_PAPER_PROBLEM, "Paper Problem"),
+    (PRINTER_STATUS_OUTPUT_BIN_FULL, "Output Bin Full"),
+    (PRINTER_STATUS_NO_TONER, "No Toner"),
+    (PRINTER_STATUS_OUT_OF_MEMORY, "Out of Memory"),
+    (PRINTER_STATUS_PAGE_PUNT, "Page Punt"),
+    (PRINTER_STATUS_USER_INTERVENTION, "User Intervention"),
+    // After the specific causes above, which usually come with it.
+    (PRINTER_STATUS_ERROR, "Error"),
+    (PRINTER_STATUS_PENDING_DELETION, "Pending Deletion"),
+    (PRINTER_STATUS_PAUSED, "Paused"),
+    (PRINTER_STATUS_MANUAL_FEED, "Manual Feed"),
+    (PRINTER_STATUS_PRINTING, "Printing"),
+    (PRINTER_STATUS_PROCESSING, "Processing"),
+    (PRINTER_STATUS_BUSY, "Printing"),
+    (PRINTER_STATUS_IO_ACTIVE, "IO Active"),
+    (PRINTER_STATUS_INITIALIZING, "Initializing"),
+    (PRINTER_STATUS_WARMING_UP, "Warming Up"),
+    (PRINTER_STATUS_WAITING, "Waiting"),
+    (PRINTER_STATUS_TONER_LOW, "Toner Low"),
+];
 
-    unsafe {
-        let mut needed: DWORD = 0;
-        let mut returned: DWORD = 0;
+/// `Status` is a bit mask: several conditions can be set at once, and the most
+/// important one is reported.
+pub(crate) fn status_text(status: DWORD) -> &'static str {
+    if status == 0 {
+        return "Idle";
+    }
+    STATUS_BY_PRIORITY
+        .iter()
+        .find(|(bit, _)| status & bit != 0)
+        .map_or("Unknown", |(_, text)| text)
+}
 
-        // Primera llamada para obtener el tamaño necesario
+pub fn get_printers_info_win() -> std::io::Result<Vec<PrinterInfo>> {
+    // Impresoras instaladas en el equipo y compartidas en red a las que el usuario se
+    // ha conectado.
+    const FLAGS: DWORD = PRINTER_ENUM_LOCAL | PRINTER_ENUM_CONNECTIONS;
+    const LEVEL: DWORD = 2; // PRINTER_INFO_2
+
+    let mut needed: DWORD = 0;
+    let mut returned: DWORD = 0;
+
+    // Primera llamada para obtener el tamaño necesario. Lo normal es que falle con
+    // ERROR_INSUFFICIENT_BUFFER; si no falla, no hay impresoras.
+    let result = unsafe {
         EnumPrintersW(
-            PRINTER_ENUM_LOCAL,
+            FLAGS,
             ptr::null_mut(),
-            2, // PRINTER_INFO_2
+            LEVEL,
             ptr::null_mut(),
             0,
             &mut needed,
             &mut returned,
-        );
+        )
+    };
+    if result != 0 {
+        return Ok(Vec::new());
+    }
+    let err = Error::last_os_error();
+    if err.raw_os_error() != Some(ERROR_INSUFFICIENT_BUFFER as i32) {
+        return Err(err);
+    }
 
-        if needed == 0 {
-            return Ok(printers);
-        }
+    // `u64` y no `u8`: Windows escribe en el buffer structs con punteros, que necesitan
+    // esa alineación.
+    let mut buffer: Vec<u64> = vec![0; (needed as usize).div_ceil(size_of::<u64>())];
 
-        let mut buffer: Vec<u8> = vec![0; needed as usize];
-
-        let result = EnumPrintersW(
-            PRINTER_ENUM_LOCAL,
+    let result = unsafe {
+        EnumPrintersW(
+            FLAGS,
             ptr::null_mut(),
-            2,
-            buffer.as_mut_ptr(),
+            LEVEL,
+            buffer.as_mut_ptr().cast(),
             needed,
             &mut needed,
             &mut returned,
-        );
-
-        if result == 0 {
-            return Err(std::io::Error::last_os_error().into());
-        }
-
-        // Safety: verify that the buffer is large enough to hold `returned`
-        // PRINTER_INFO_2W structs before dereferencing any pointer.
-        let struct_size = std::mem::size_of::<PRINTER_INFO_2W>();
-        let required = (returned as usize).saturating_mul(struct_size);
-        if buffer.len() < required {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::InvalidData,
-                format!(
-                    "Buffer too small: have {} bytes, need {} for {} printers",
-                    buffer.len(),
-                    required,
-                    returned
-                ),
-            )
-            .into());
-        }
-
-        let printer_info_array = buffer.as_ptr() as *const PRINTER_INFO_2W;
-
-        for i in 0..returned {
-            let printer_info = *printer_info_array.offset(i as isize);
-
-            let name = wide_to_string(printer_info.pPrinterName);
-            let port_name = wide_to_string(printer_info.pPortName);
-
-            let interface_type = get_interface_type(&port_name);
-
-            let status = match printer_info.Status {
-                0 => "Idle",
-                winapi::um::winspool::PRINTER_STATUS_BUSY => "Printing",
-                winapi::um::winspool::PRINTER_STATUS_DOOR_OPEN => "Offline",
-                winapi::um::winspool::PRINTER_STATUS_ERROR => "Error",
-                winapi::um::winspool::PRINTER_STATUS_INITIALIZING => "Initializing",
-                winapi::um::winspool::PRINTER_STATUS_IO_ACTIVE => "IO Active",
-                winapi::um::winspool::PRINTER_STATUS_MANUAL_FEED => "Manual Feed",
-                winapi::um::winspool::PRINTER_STATUS_NO_TONER => "No Toner",
-                winapi::um::winspool::PRINTER_STATUS_NOT_AVAILABLE => "Not Available",
-                winapi::um::winspool::PRINTER_STATUS_OFFLINE => "Offline",
-                winapi::um::winspool::PRINTER_STATUS_OUT_OF_MEMORY => "Out of Memory",
-                winapi::um::winspool::PRINTER_STATUS_OUTPUT_BIN_FULL => "Output Bin Full",
-                winapi::um::winspool::PRINTER_STATUS_PAGE_PUNT => "Page Punt",
-                winapi::um::winspool::PRINTER_STATUS_PAPER_JAM => "Paper Jam",
-                winapi::um::winspool::PRINTER_STATUS_PAPER_OUT => "Paper Out",
-                winapi::um::winspool::PRINTER_STATUS_PAPER_PROBLEM => "Paper Problem",
-                winapi::um::winspool::PRINTER_STATUS_PAUSED => "Paused",
-                winapi::um::winspool::PRINTER_STATUS_PENDING_DELETION => "Pending Deletion",
-                winapi::um::winspool::PRINTER_STATUS_PRINTING => "Printing",
-                winapi::um::winspool::PRINTER_STATUS_PROCESSING => "Processing",
-                winapi::um::winspool::PRINTER_STATUS_SERVER_UNKNOWN => "Server Unknown",
-                winapi::um::winspool::PRINTER_STATUS_TONER_LOW => "Toner Low",
-                winapi::um::winspool::PRINTER_STATUS_USER_INTERVENTION => "User Intervention",
-                winapi::um::winspool::PRINTER_STATUS_WAITING => "Waiting",
-                winapi::um::winspool::PRINTER_STATUS_WARMING_UP => "Warming Up",
-                _ => "Unknown",
-            }
-            .to_string();
-
-            printers.push(PrinterInfo {
-                name,
-                interface_type,
-                identifier: port_name,
-                status,
-            });
-        }
+        )
+    };
+    if result == 0 {
+        return Err(Error::last_os_error());
     }
+
+    let required = (returned as usize).saturating_mul(size_of::<PRINTER_INFO_2W>());
+    let available = size_of_val(buffer.as_slice());
+    if available < required {
+        return Err(Error::new(
+            ErrorKind::InvalidData,
+            format!(
+                "Buffer too small: have {} bytes, need {} for {} printers",
+                available, required, returned
+            ),
+        ));
+    }
+
+    // Safety: the buffer is aligned for PRINTER_INFO_2W, holds at least `returned` of
+    // them (checked above) and outlives the slice and the strings it points to.
+    let infos = unsafe {
+        std::slice::from_raw_parts(buffer.as_ptr().cast::<PRINTER_INFO_2W>(), returned as usize)
+    };
+
+    let printers: Vec<PrinterInfo> = infos
+        .iter()
+        .map(|info| {
+            let port_name = wide_to_string(info.pPortName);
+            PrinterInfo {
+                name: wide_to_string(info.pPrinterName),
+                interface_type: get_interface_type(&port_name),
+                identifier: port_name,
+                status: status_text(info.Status).to_string(),
+            }
+        })
+        .collect();
 
     log::debug!("Found {} printers", printers.len());
     log::debug!("Printers info: {:#?}", printers);
@@ -153,6 +169,78 @@ fn wide_to_string(wide: LPWSTR) -> String {
     }
 }
 
+fn to_wide(text: &str) -> Vec<u16> {
+    OsStr::new(text)
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect()
+}
+
+/// Open printer handle, closed on drop. `return Err(Error::last_os_error())` reads the
+/// error before the drop runs, so closing the printer cannot overwrite it.
+struct PrinterHandle(HANDLE);
+
+impl PrinterHandle {
+    fn open(printer_name: &str) -> std::io::Result<Self> {
+        let mut name = to_wide(printer_name);
+        let mut handle: HANDLE = ptr::null_mut();
+        if unsafe { OpenPrinterW(name.as_mut_ptr(), &mut handle, ptr::null_mut()) } == 0 {
+            return Err(Error::last_os_error());
+        }
+        Ok(Self(handle))
+    }
+
+    /// Sends `data` as a single page of the document already started.
+    fn write_page(&self, data: &[u8]) -> std::io::Result<()> {
+        if unsafe { StartPagePrinter(self.0) } == 0 {
+            return Err(Error::last_os_error());
+        }
+
+        let result = write_fully(data, |rest| {
+            let len = DWORD::try_from(rest.len()).unwrap_or(DWORD::MAX);
+            let mut written: DWORD = 0;
+            let ok = unsafe { WritePrinter(self.0, rest.as_ptr() as LPVOID, len, &mut written) };
+            if ok == 0 {
+                return Err(Error::last_os_error());
+            }
+            Ok(written as usize)
+        });
+
+        // `result` already holds the write error, if any.
+        if unsafe { EndPagePrinter(self.0) } == 0 {
+            log::warn!("EndPagePrinter failed: {}", Error::last_os_error());
+        }
+        result
+    }
+}
+
+impl Drop for PrinterHandle {
+    fn drop(&mut self) {
+        unsafe { ClosePrinter(self.0) };
+    }
+}
+
+/// Calls `write`, which returns how many bytes it accepted, until all of `data` is
+/// written. Accepting nothing is an error: the rest of the job would be lost.
+pub(crate) fn write_fully(
+    data: &[u8],
+    mut write: impl FnMut(&[u8]) -> std::io::Result<usize>,
+) -> std::io::Result<()> {
+    let mut sent = 0;
+    while sent < data.len() {
+        match write(&data[sent..])? {
+            0 => {
+                return Err(Error::new(
+                    ErrorKind::WriteZero,
+                    format!("The printer accepted only {} of {} bytes", sent, data.len()),
+                ))
+            }
+            n => sent += n,
+        }
+    }
+    Ok(())
+}
+
 pub fn print_raw_data_win(printer_name: &str, data: &[u8]) -> std::io::Result<()> {
     log::debug!(
         "Sending raw data to printer '{}' ({} bytes)",
@@ -160,99 +248,32 @@ pub fn print_raw_data_win(printer_name: &str, data: &[u8]) -> std::io::Result<()
         data.len()
     );
 
-    // Convertir el nombre de la impresora a UTF-16
-    let printer_name_wide: Vec<u16> = OsStr::new(printer_name)
-        .encode_wide()
-        .chain(std::iter::once(0))
-        .collect();
+    let printer = PrinterHandle::open(printer_name)?;
 
-    // Handle de la impresora
-    let mut h_printer: LPVOID = ptr::null_mut();
+    // Preparar información del documento
+    let mut doc_name = to_wide("Raw Print Job");
+    let mut data_type = to_wide("RAW");
+    let mut doc_info = DOC_INFO_1W {
+        pDocName: doc_name.as_mut_ptr(),
+        pOutputFile: ptr::null_mut(),
+        pDatatype: data_type.as_mut_ptr(),
+    };
 
-    unsafe {
-        // Abrir la impresora
-        let result = OpenPrinterW(
-            printer_name_wide.as_ptr() as *mut _,
-            &mut h_printer,
-            ptr::null_mut(),
-        );
-
-        if result == 0 {
-            log::error!("Error opening printer '{}'", printer_name);
-            return Err(std::io::Error::last_os_error());
-        }
-
-        log::debug!("Opened printer '{}'", printer_name);
-
-        // Preparar información del documento
-        let doc_name: Vec<u16> = OsStr::new("Raw Print Job")
-            .encode_wide()
-            .chain(std::iter::once(0))
-            .collect();
-
-        let data_type: Vec<u16> = OsStr::new("RAW")
-            .encode_wide()
-            .chain(std::iter::once(0))
-            .collect();
-
-        let mut doc_info = DOC_INFO_1W {
-            pDocName: doc_name.as_ptr() as *mut _,
-            pOutputFile: ptr::null_mut(),
-            pDatatype: data_type.as_ptr() as *mut _,
-        };
-
-        // Iniciar el documento
-        let job_id = StartDocPrinterW(h_printer, 1, &mut doc_info as *mut _ as *mut _);
-        if job_id == 0 {
-            log::error!("Error starting document on printer '{}'", printer_name);
-            ClosePrinter(h_printer);
-            return Err(std::io::Error::last_os_error());
-        }
-
-        log::debug!("Started print job {}", job_id);
-
-        // Iniciar página
-        let page_result = StartPagePrinter(h_printer);
-        if page_result == 0 {
-            log::error!("Error starting page on printer '{}'", printer_name);
-            EndDocPrinter(h_printer);
-            ClosePrinter(h_printer);
-            return Err(std::io::Error::last_os_error());
-        }
-
-        // Escribir los datos
-        let mut bytes_written: DWORD = 0;
-        let write_result = WritePrinter(
-            h_printer,
-            data.as_ptr() as LPVOID,
-            data.len() as DWORD,
-            &mut bytes_written,
-        );
-
-        if write_result == 0 {
-            log::error!("Error writing to printer '{}'", printer_name);
-            EndPagePrinter(h_printer);
-            EndDocPrinter(h_printer);
-            ClosePrinter(h_printer);
-            return Err(std::io::Error::last_os_error());
-        }
-
-        log::debug!(
-            "Wrote {} bytes to printer '{}'",
-            bytes_written,
-            printer_name
-        );
-
-        // Finalizar página
-        EndPagePrinter(h_printer);
-
-        // Finalizar documento
-        EndDocPrinter(h_printer);
-
-        // Cerrar la impresora
-        ClosePrinter(h_printer);
-
-        log::debug!("Successfully completed print job on '{}'", printer_name);
-        Ok(())
+    let job_id = unsafe { StartDocPrinterW(printer.0, 1, &mut doc_info as *mut _ as *mut _) };
+    if job_id == 0 {
+        return Err(Error::last_os_error());
     }
+    log::debug!("Started print job {}", job_id);
+
+    let result = printer.write_page(data);
+
+    // El documento se cierra también si la escritura falló; `result` ya guarda ese error.
+    if unsafe { EndDocPrinter(printer.0) } == 0 {
+        log::warn!("EndDocPrinter failed: {}", Error::last_os_error());
+    }
+
+    if result.is_ok() {
+        log::debug!("Successfully completed print job on '{}'", printer_name);
+    }
+    result
 }

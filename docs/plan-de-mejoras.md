@@ -51,23 +51,26 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
 - **Criterio de aceptación:** mientras se imprime, otros comandos de la app siguen
   respondiendo.
 
-### 1.4 Windows: errores perdidos, escrituras parciales y lectura insegura
+### 1.4 ✅ Windows: errores perdidos, escrituras parciales y lectura insegura
 
 - **Archivo:** `src/desktop_printers/windows.rs`
 - **Problemas y soluciones:**
-  - [ ] `last_os_error()` se lee después de `ClosePrinter`/`EndDocPrinter`
+  - [x] `last_os_error()` se lee después de `ClosePrinter`/`EndDocPrinter`
     (líneas 248, 259, 276), así que se pierde el código de error real.
     Capturarlo **antes** de limpiar.
-  - [ ] No se comprueba `bytes_written == data.len()` (línea 269). Reintentar con
+  - [x] No se comprueba `bytes_written == data.len()` (línea 269). Reintentar con
     el resto o devolver error si la escritura es parcial.
-  - [ ] Liberar el handle con un guard RAII (`struct PrinterHandle` con `Drop`)
+  - [x] Liberar el handle con un guard RAII (`struct PrinterHandle` con `Drop`)
     en vez de llamar `ClosePrinter` a mano en cada rama.
-  - [ ] `Status` es una máscara de bits pero se compara con `match` exacto
+  - [x] `Status` es una máscara de bits pero se compara con `match` exacto
     (línea 135). Revisar los bits con `&` y priorizar (Offline > Paper Out > Error…).
-  - [ ] El cast de `Vec<u8>` a `*const PRINTER_INFO_2W` (línea 125) no garantiza
-    alineación. Usar `ptr::read_unaligned`.
-  - [ ] Solo se usa `PRINTER_ENUM_LOCAL` (líneas 79, 95), así que no aparecen las
+  - [x] El cast de `Vec<u8>` a `*const PRINTER_INFO_2W` (línea 125) no garantiza
+    alineación. Resuelto reservando el buffer como `Vec<u64>`, que alinea también
+    los textos que Windows guarda dentro.
+  - [x] Solo se usa `PRINTER_ENUM_LOCAL` (líneas 79, 95), así que no aparecen las
     impresoras compartidas en red. Añadir `PRINTER_ENUM_CONNECTIONS`.
+  - [x] Con el servicio de impresión parado, listar devolvía una lista vacía. Ahora
+    devuelve el error de Windows.
 - **Criterio de aceptación:** compila y pasa clippy en Windows (lo cubre el CI de
   la fase 2); un error de impresora devuelve un mensaje con el código real.
 

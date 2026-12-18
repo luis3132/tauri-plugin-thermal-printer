@@ -20,6 +20,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Linux/macOS: if CUPS is not installed, the error says so.
 - Android USB: a printer that stops accepting data no longer leaves the print
   stuck forever; it fails and reports how many bytes were sent.
+- Windows: print errors keep the real Windows error; cleaning up could overwrite it.
+- Windows: a partial write continues with the rest of the job, or fails, instead of
+  being reported as a successful print.
+- Windows: a printer with several conditions at once (for example offline and out of
+  paper) reports the most important one instead of "Unknown".
+- Windows: shared network printers the user is connected to are now listed.
+- Windows: listing printers returns an error when the print spooler is stopped,
+  instead of an empty list.
 
 ## [2.1.6] - 2026-12-16
 
