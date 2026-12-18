@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Printing and listing printers no longer hold one of the app's async worker
+  threads while they wait for the printer: the work now runs on the runtime's
+  blocking thread pool.
+
 ## [2.1.6] - 2026-12-16
 
 No changes to the public API or to how printing behaves.
