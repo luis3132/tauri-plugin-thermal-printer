@@ -110,8 +110,7 @@ class Thermal_Printer_Plugin(private val activity: Activity) : Plugin(activity) 
             null
         }
 
-        // Solo la ruta Bluetooth necesita permiso runtime; USB usa su propio diálogo
-        // y la red no necesita ninguno.
+        // Solo la ruta Bluetooth necesita permiso runtime; USB usa su propio diálogo.
         if (identifier != null && PrinterIdentifier.isBluetooth(identifier) &&
             needsBluetoothRuntimePermission()
         ) {
@@ -152,14 +151,11 @@ class Thermal_Printer_Plugin(private val activity: Activity) : Plugin(activity) 
                 Log.d(TAG, "Printing to $identifier (${bytes.size} bytes)")
 
                 val context = activity.applicationContext
-                // Formatos: "VID:.../PID:..." (USB), "ip:puerto" (red), MAC o nombre de un
-                // dispositivo emparejado (Bluetooth; el nombre se resuelve a MAC aquí).
+                // Formatos: "VID:.../PID:..." (USB), MAC o nombre de un dispositivo emparejado
+                // (Bluetooth; el nombre se resuelve a MAC aquí). La red se imprime desde Rust.
                 when (val target = PrinterIdentifier.route(identifier)) {
                     is PrinterIdentifier.Target.Usb -> {
                         UsbPrinter(context).printRawData(identifier, bytes)
-                    }
-                    is PrinterIdentifier.Target.Network -> {
-                        NetworkPrinter().printRawData(identifier, bytes)
                     }
                     is PrinterIdentifier.Target.BluetoothMac -> {
                         BluetoothPrinter(context).printRawData(target.address, bytes)

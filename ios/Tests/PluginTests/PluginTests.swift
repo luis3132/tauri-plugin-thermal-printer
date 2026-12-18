@@ -48,6 +48,12 @@ final class PrinterIdentifierTests: XCTestCase {
     XCTAssertEqual(endpoint.port, 9100)
   }
 
+  func testRemovesTheBracketsOfIPv6Addresses() throws {
+    let endpoint = try PrinterIdentifier.networkEndpoint("[fe80::1%en0]:9100").get()
+    XCTAssertEqual(endpoint.host, "fe80::1%en0")
+    XCTAssertEqual(endpoint.port, 9100)
+  }
+
   func testRejectsMissingSeparator() {
     XCTAssertEqual(networkError("192.168.1.50"), .missingSeparator)
   }

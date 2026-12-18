@@ -105,6 +105,7 @@ pub fn generate_document(&mut self, print_job: &PrintJobRequest) -> Result<Vec<u
 - **Linux/macOS**: Uses CUPS system (`lpstat`, `lp` commands)
 - **Windows**: Uses WinAPI (Windows API) to directly access system printers via functions such as EnumPrintersW for listing printers, OpenPrinterW for opening printer handles, and WritePrinter for sending raw data
 - **Android**: Kotlin plugin with Bluetooth SPP and USB printer discovery and printing
+- **Network** (`src/network.rs`): on desktop and Android, a `host:port` printer gets the data directly over a RAW/JetDirect TCP socket, without the system's print service. iOS does the same natively
 
 ### Workflow
 
@@ -123,7 +124,6 @@ pub fn generate_document(&mut self, print_job: &PrintJobRequest) -> Result<Vec<u
 3. **Kotlin plugin** decodes the payload and routes by the `identifier` format:
    - MAC address → **Bluetooth SPP / RFCOMM** (with reflection fallback for cheap POS printers)
    - `VID:/PID:` → **USB** (`bulkTransfer`, runtime permission dialog)
-   - `host:port` → **Network** (RAW/JetDirect TCP socket, port 9100)
 4. **Thermal Printer** interprets ESC/POS commands and prints
 
 #### Print Structure Example:
@@ -176,6 +176,13 @@ The plugin translates all sections into **ESC/POS** (Escape Sequence for Point o
 | USB        | ✅    | ✅    | ✅      | ✅      | ❌  |
 | Network    | ✅    | ✅    | ✅      | ✅      | ✅  |
 | Bluetooth  | ❌    | ❌    | ❌      | ✅ (Classic SPP) | ✅ (BLE only) |
+
+> **Network printers on desktop**: there are two ways to print.
+>
+> - **Directly**: set `printer` to `"<host>:<port>"` (e.g. `"192.168.1.100:9100"`). Nothing has to be installed in the system. These printers do not appear in `list_thermal_printers`, so your app must know the address.
+> - **Through the system**: install the printer in CUPS or Windows and use its name, as with a USB one.
+>
+> On every platform the host can be an IPv4 address, a host name (`"printer.local:9100"`) or an IPv6 address in brackets (`"[fe80::1]:9100"`).
 
 > **Android note**: The plugin auto-routes by the format of the `printer` field in `PrintJobRequest`, so use the exact `identifier` returned by `list_thermal_printers`:
 >
@@ -422,7 +429,7 @@ Returns `Promise<void>`. Resolves when printing completes successfully. **Throws
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `printer` | string | ✅ Yes | Printer name |
+| `printer` | string | ✅ Yes | Printer name on desktop, or its `identifier` on Android and iOS. A network printer can be `"<host>:<port>"` on every platform — see [Supported Connections](#supported-connections) |
 | `paper_size` | PaperSize | ❌ No | Paper size (default: `"Mm80"`) — see [Paper Sizes](#paper-sizes) |
 | `options` | CodePage | ✅ Yes | Required ESC/POS page selection plus host-side encoding strategy — see [CodePage](#codepage) |
 | `sections` | array | ✅ Yes | Array of sections to print (see [Section Types](#section-types)) |

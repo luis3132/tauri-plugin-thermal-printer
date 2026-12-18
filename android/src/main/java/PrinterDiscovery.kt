@@ -243,7 +243,7 @@ class PrinterDiscovery(private val context: Context) {
             val host = resolved.host?.hostAddress ?: continue
             val isRaw = service.serviceType.contains("pdl-datastream", ignoreCase = true)
             val port = if (isRaw && resolved.port > 0) resolved.port else RAW_PRINT_PORT
-            val identifier = "$host:$port"
+            val identifier = PrinterIdentifier.network(host, port)
 
             val existing = byHost[host]
             if (existing == null || (isRaw && !existing.identifier.endsWith(":$RAW_PRINT_PORT"))) {

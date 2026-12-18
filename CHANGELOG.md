@@ -7,7 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Linux, macOS and Windows: a `printer` like `"192.168.1.50:9100"` prints directly over
+  the network, without installing it in CUPS or Windows first. It already worked on
+  Android and iOS.
+- Host names (`"printer.local:9100"`) and IPv6 addresses in brackets
+  (`"[fe80::1]:9100"`) work on every platform. Android only accepted IPv4.
+
 ### Changed
+
+- Android: network printing now shares the desktop implementation. A printer that stops
+  accepting data makes the print fail after 20 s, instead of leaving it stuck.
 
 - Options with a fixed set of values (`align`, `font`, text and image `size`, cut and
   logo `mode`, `feed_type`, `barcode_type`, `text_position`, `databar_type` and QR
