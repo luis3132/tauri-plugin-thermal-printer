@@ -10,6 +10,9 @@ use std::time::{Duration, Instant};
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Limit without the printer accepting any data, whatever the size of the job.
 const STALL_TIMEOUT: Duration = Duration::from_secs(20);
+/// Windows takes a single write whole, whatever its size, even if the printer reads nothing:
+/// a stalled printer is only noticed from the next write on.
+const CHUNK_SIZE: usize = 16 * 1024;
 /// Limit for the printer to close its side once it has the whole job.
 const CLOSE_TIMEOUT: Duration = Duration::from_millis(500);
 
@@ -90,7 +93,10 @@ pub(crate) fn print_with_timeout(
 
     // Applies to each write, so a long job only fails when it stops moving.
     stream.set_write_timeout(Some(stall_timeout))?;
-    stream.write_all(data).map_err(|err| match err.kind() {
+    let sent = data
+        .chunks(CHUNK_SIZE)
+        .try_for_each(|chunk| stream.write_all(chunk));
+    sent.map_err(|err| match err.kind() {
         // Unix reports a write timeout as `WouldBlock`.
         ErrorKind::WouldBlock | ErrorKind::TimedOut => Error::new(
             ErrorKind::TimedOut,
