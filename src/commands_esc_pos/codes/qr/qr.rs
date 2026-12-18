@@ -1,7 +1,7 @@
 use super::qr_error_correction::QRErrorCorrection;
 use super::qr_model::QRModel;
 use super::qr_size::QRSize;
-use crate::commands_esc_pos::choice::parse_choice;
+use crate::commands_esc_pos::choice::{check_range, parse_choice};
 use crate::commands_esc_pos::text::text_type::get_styles_diff;
 use crate::models::print_sections::{GlobalStyles, Qr};
 
@@ -155,11 +155,14 @@ pub fn process_section(qr: &Qr, current_styles: &GlobalStyles) -> Result<Vec<u8>
         ));
     }
 
+    check_range("QR model", qr.model, 1..=2)?;
     let model = if qr.model == 1 {
         QRModel::Model1
     } else {
         QRModel::Model2
     };
+
+    check_range("QR size", qr.size, 1..=16)?;
 
     let size = match qr.size {
         1 => QRSize::Size1,

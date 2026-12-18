@@ -1,3 +1,4 @@
+use crate::commands_esc_pos::choice::check_range;
 use crate::commands_esc_pos::text::text_type::get_styles_diff;
 use crate::models::print_sections::{Aztec as AztecSection, GlobalStyles};
 
@@ -147,6 +148,11 @@ pub fn process_section(
     if aztec.data.is_empty() {
         return Err("Aztec data cannot be empty".to_string());
     }
+
+    check_range("Aztec mode", aztec.mode, 0..=1)?;
+    check_range("Aztec layers", aztec.layers, 0..=32)?;
+    check_range("Aztec size", aztec.size, 2..=16)?;
+    check_range("Aztec error_correction", aztec.error_correction, 5..=95)?;
 
     let esc_pos_aztec = Aztec::new(aztec.data.clone())
         .set_mode(aztec.mode)

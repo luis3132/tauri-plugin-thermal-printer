@@ -501,7 +501,8 @@ try {
 ```
 
 Options with a fixed set of values (`align`, `size`, `barcode_type`, `mode`…) ignore case, and
-any other value is an error: nothing is printed.
+any other value is an error: nothing is printed. The same goes for numbers outside the range
+given for each field, such as a QR `size` of 20.
 
 On Android and iOS, jobs sent to the same printer at the same time are printed one after
 another. A job fails with `"The printer is still busy with a previous job"` if the one printing
@@ -844,7 +845,7 @@ Prints a barcode.
 
 - `data` (string, required): Barcode data. **Must not be empty.** Numeric-only types (`UPC-A`, `UPC-E`, `EAN13`, `EAN8`, `ITF`, `GS1-DATABAR-OMNI`, `GS1-DATABAR-TRUNCATED`, `GS1-DATABAR-LIMITED`) only accept digit characters — the backend will throw an error otherwise.
 - `barcode_type` (string, required): `"UPC-A"` | `"UPC-E"` | `"EAN13"` | `"EAN8"` | `"CODE39"` | `"ITF"` | `"CODABAR"` | `"CODE93"` | `"CODE128"` | `"GS1-128"` | `"GS1-DATABAR-OMNI"` | `"GS1-DATABAR-TRUNCATED"` | `"GS1-DATABAR-LIMITED"` | `"GS1-DATABAR-EXPANDED"`
-- `width` (number, required): Module width (1–6)
+- `width` (number, required): Module width (2–6)
 - `height` (number, required): Height in dots (must be > 0)
 - `text_position` (string, required): `"none"` | `"above"` | `"below"` | `"both"`
 - `align` (string, optional): `"left"` | `"center"` | `"right"` (default: current global alignment)
@@ -993,10 +994,10 @@ Prints a PDF417 code.
 ```
 
 - `data` (string, required): PDF417 data
-- `columns` (number, required): Number of data columns
-- `rows` (number, required): Number of data rows
-- `width` (number, required): Module width
-- `height` (number, required): Module height
+- `columns` (number, required): Number of data columns (1–30), `0` = automatic
+- `rows` (number, required): Number of data rows (3–90), `0` = automatic
+- `width` (number, required): Module width (2–8)
+- `height` (number, required): Module height (2–8)
 - `error_correction` (number, required): Error correction level (0-8)
 
 **Helper:**
@@ -1154,6 +1155,12 @@ Prints a logo previously stored in the printer's non-volatile (NV) memory (`FS p
 - `key_code` (number, optional): NV logo key code (1-255). Defaults to `1`. Ignored when `set_logo` is present.
 - `mode` (string, optional): Print mode ("normal", "double_width", "double_height", "quadruple"). Defaults to `"normal"`. Ignored when `set_logo` is present.
 - `set_logo` (image, optional): When present, **stores** this image as the NV logo (`FS q`) instead of printing. It takes priority: `key_code`/`mode` are ignored and nothing is printed. The image is downloaded to the printer's NV memory (key code `1`) and can later be printed with a `Logo` section without `set_logo`.
+
+> **⚠️ Do not store the logo on every ticket.** `set_logo` (and the `setLogo()` helper) writes to
+> the printer's flash memory, which wears out after a limited number of writes; Epson, for
+> example, advises against writing more than 10 times a day. Store it once, when you set up the
+> printer, and print it from then on with `logo()`. To print a different image on each ticket,
+> use an `Image` section, which does not write to that memory.
 
 Storing a logo (send once; it survives power-off):
 

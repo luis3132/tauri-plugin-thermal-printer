@@ -1,5 +1,5 @@
 use super::gs1_databar_2d_type::Gs1Databar2dType;
-use crate::commands_esc_pos::choice::parse_choice;
+use crate::commands_esc_pos::choice::{check_range, parse_choice};
 use crate::commands_esc_pos::text::text_type::get_styles_diff;
 use crate::models::print_sections::{GlobalStyles, Gs1Databar2d as Gs1Databar2dSection};
 
@@ -104,6 +104,8 @@ pub fn process_section(
             ("EXPANDED-STACKED", Gs1Databar2dType::ExpandedStacked),
         ],
     )?;
+
+    check_range("GS1 DataBar 2D width", databar.width, 2..=8)?;
 
     let esc_pos = Gs1Databar2d::new(databar.data.clone(), databar_type).set_width(databar.width);
 
