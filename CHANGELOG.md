@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `get_thermal_printer_status(printer)`: asks the printer whether it is online, has
+  paper, has its cover open or has a fault. Works over the network on every platform,
+  and over Bluetooth, USB (Android) and BLE (iOS) if the printer can send data back.
+  Apps that list permissions one by one need
+  `thermal-printer:allow-get-thermal-printer-status`.
 - Linux, macOS and Windows: a `printer` like `"192.168.1.50:9100"` prints directly over
   the network, without installing it in CUPS or Windows first. It already worked on
   Android and iOS.

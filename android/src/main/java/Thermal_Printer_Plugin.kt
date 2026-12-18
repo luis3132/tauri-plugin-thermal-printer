@@ -104,16 +104,9 @@ class Thermal_Printer_Plugin(private val activity: Activity) : Plugin(activity) 
     fun print_raw_data(invoke: Invoke) {
         Log.d(TAG, "print_raw_data called")
 
-        val identifier = try {
-            invoke.getArgs().getString("identifier", null)
-        } catch (e: Exception) {
-            null
-        }
+        val identifier = identifierOf(invoke)
 
-        // Solo la ruta Bluetooth necesita permiso runtime; USB usa su propio diálogo.
-        if (identifier != null && PrinterIdentifier.isBluetooth(identifier) &&
-            needsBluetoothRuntimePermission()
-        ) {
+        if (needsPermissionFor(identifier)) {
             Log.d(TAG, "Requesting bluetooth permissions for printing")
             requestPermissionForAlias("bluetooth", invoke, "bluetoothPrintPermissionCallback")
             return
@@ -163,10 +156,7 @@ class Thermal_Printer_Plugin(private val activity: Activity) : Plugin(activity) 
                     is PrinterIdentifier.Target.BluetoothName -> {
                         val printer = BluetoothPrinter(context)
                         val address = printer.findBondedAddressByName(target.name)
-                            ?: return@Thread invoke.reject(
-                                "Unrecognized printer identifier: $identifier " +
-                                    "(use the `identifier` from list_thermal_printers)"
-                            )
+                            ?: return@Thread invoke.reject(unrecognized(identifier))
                         Log.d(TAG, "Resolved Bluetooth name '$identifier' to $address")
                         printer.printRawData(address, bytes)
                     }
@@ -180,4 +170,70 @@ class Thermal_Printer_Plugin(private val activity: Activity) : Plugin(activity) 
             }
         }.start()
     }
+
+    // ─────────────────────────────────────────────────────────────
+    // read_status — respuestas a DLE EOT 1-4; se interpretan en Rust
+    // ─────────────────────────────────────────────────────────────
+
+    @Command
+    fun read_status(invoke: Invoke) {
+        if (needsPermissionFor(identifierOf(invoke))) {
+            requestPermissionForAlias("bluetooth", invoke, "bluetoothStatusPermissionCallback")
+            return
+        }
+        doReadStatus(invoke)
+    }
+
+    @PermissionCallback
+    fun bluetoothStatusPermissionCallback(invoke: Invoke) {
+        if (getPermissionState("bluetooth") != PermissionState.GRANTED) {
+            invoke.reject("Bluetooth permission denied")
+            return
+        }
+        doReadStatus(invoke)
+    }
+
+    private fun doReadStatus(invoke: Invoke) {
+        Thread {
+            try {
+                val identifier = identifierOf(invoke)
+                    ?: return@Thread invoke.reject("Missing printer identifier")
+                val context = activity.applicationContext
+
+                val replies = when (val target = PrinterIdentifier.route(identifier)) {
+                    is PrinterIdentifier.Target.Usb -> UsbPrinter(context).readStatus(identifier)
+                    is PrinterIdentifier.Target.BluetoothMac ->
+                        BluetoothPrinter(context).readStatus(target.address)
+                    is PrinterIdentifier.Target.BluetoothName -> {
+                        val printer = BluetoothPrinter(context)
+                        val address = printer.findBondedAddressByName(target.name)
+                            ?: return@Thread invoke.reject(unrecognized(identifier))
+                        printer.readStatus(address)
+                    }
+                }
+
+                val array = JSArray()
+                replies.forEach { array.put(it) }
+                invoke.resolve(JSObject().apply { put("replies", array) })
+            } catch (e: Exception) {
+                Log.e(TAG, "Status error: ${e.message}", e)
+                invoke.reject("Status error: ${e.message}")
+            }
+        }.start()
+    }
+
+    private fun identifierOf(invoke: Invoke): String? = try {
+        invoke.getArgs().getString("identifier", null)
+    } catch (e: Exception) {
+        null
+    }
+
+    // Solo la ruta Bluetooth necesita permiso runtime; USB usa su propio diálogo.
+    private fun needsPermissionFor(identifier: String?) =
+        identifier != null && PrinterIdentifier.isBluetooth(identifier) &&
+            needsBluetoothRuntimePermission()
+
+    private fun unrecognized(identifier: String) =
+        "Unrecognized printer identifier: $identifier " +
+            "(use the `identifier` from list_thermal_printers)"
 }

@@ -23,6 +23,7 @@ This plugin provides thermal printer functionality for Tauri applications, allow
   - [Permission](#permission)
 - [Functions](#functions)
   - [List Printers](#list-printers)
+  - [Printer Status](#printer-status)
   - [Test Printer](#test-printer)
   - [Print Document](#print-document)
   - [Paper Size Helpers (TypeScript)](#paper-size-helpers-typescript)
@@ -248,7 +249,8 @@ Modify the file in /file/to/project/capabilities/default.json, and add:
     "core:default",
     "thermal-printer:allow-list-thermal-printers",
     "thermal-printer:allow-print-thermal-printer",
-    "thermal-printer:allow-test-thermal-printer"
+    "thermal-printer:allow-test-thermal-printer",
+    "thermal-printer:allow-get-thermal-printer-status"
   ]
 }
 ```
@@ -316,6 +318,45 @@ try {
 - `interface_type` (string): Interface type (e.g., "USB", "NETWORK")
 - `identifier` (string): Unique identifier (e.g., USB path or IP:PORT)
 - `status` (string): Current status (e.g., "IDLE", "BUSY")
+
+---
+
+### Printer Status
+
+Ask the printer itself whether it is ready, has paper or has its cover open. It takes the same value as the `printer` field of a print job.
+
+#### Request:
+```typescript
+import { get_thermal_printer_status } from "tauri-plugin-thermal-printer";
+
+try {
+  const status = await get_thermal_printer_status("192.168.1.100:9100");
+  if (status.paper === "out") console.log("No paper");
+} catch (error) {
+  console.log("Could not read the status: " + error);
+}
+```
+
+#### Response
+```json
+{ "online": true, "paper": "ok", "cover_open": false, "error": false }
+```
+
+- `online` (boolean | null): Ready to print. `false` if, for example, it has no paper or its cover is open
+- `paper` (string | null): `"ok"` | `"low"` | `"out"`. Printers without a near-end sensor never report `"low"`
+- `cover_open` (boolean | null): The cover is open
+- `error` (boolean | null): A fault, such as a jammed cutter or an overheated head
+
+A field is `null` when the printer does not answer that part: many generic printers only support some of them. If it answers nothing, the call throws.
+
+| Connection | Available |
+| ---------- | --------- |
+| Network, as `"host:port"` | Every platform |
+| Bluetooth (Android), BLE (iOS) | Yes, if the printer can send data back |
+| USB (Android) | Yes, if the printer can send data back |
+| Printers installed in CUPS or Windows | No: the system does not let apps read from them. Use `status` from `list_thermal_printers` |
+
+If the printer is busy with a job from this app, the call waits for it to finish.
 
 ---
 

@@ -53,3 +53,11 @@ pub async fn test_thermal_printer<R: Runtime>(
     })
     .await
 }
+
+#[command]
+pub async fn get_thermal_printer_status<R: Runtime>(
+    app: AppHandle<R>,
+    printer: String,
+) -> Result<PrinterStatus> {
+    run_blocking(move || app.thermal_printer().get_thermal_printer_status(&printer)).await
+}

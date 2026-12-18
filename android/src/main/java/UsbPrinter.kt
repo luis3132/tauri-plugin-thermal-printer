@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
@@ -17,7 +18,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * Sends a raw ESC/POS payload to a USB printer.
+ * Sends a raw ESC/POS payload to a USB printer, or reads its status.
  *
  * The [identifier] must be the one produced by [PrinterDiscovery] for USB devices:
  * `"VID:<vendorId>/PID:<productId>"` (decimal). The only manual step Android cannot
@@ -30,7 +31,40 @@ class UsbPrinter(private val context: Context) {
     private val usbManager: UsbManager
         get() = context.getSystemService(Context.USB_SERVICE) as UsbManager
 
-    fun printRawData(identifier: String, data: ByteArray) {
+    fun printRawData(identifier: String, data: ByteArray) =
+        withConnection(identifier) { connection, _, output ->
+            Log.d(TAG, "Sending ${data.size} bytes over USB to $identifier")
+            sendInChunks(data) { chunk ->
+                connection.bulkTransfer(output, chunk, chunk.size, TRANSFER_TIMEOUT_MS)
+            }
+            Log.d(TAG, "USB print complete")
+        }
+
+    /** Answers to the status requests (see [PrinterStatusReader]). */
+    fun readStatus(identifier: String): List<Int> =
+        withConnection(identifier) { connection, usbInterface, output ->
+            val input = bulkEndpoint(usbInterface, UsbConstants.USB_DIR_IN)
+                ?: throw IllegalStateException("This USB printer cannot report its status")
+            val buffer = ByteArray(input.maxPacketSize)
+            PrinterStatusReader.read(
+                send = { request ->
+                    sendInChunks(request) { chunk ->
+                        connection.bulkTransfer(output, chunk, chunk.size, TRANSFER_TIMEOUT_MS)
+                    }
+                },
+                receive = {
+                    val count =
+                        connection.bulkTransfer(input, buffer, buffer.size, READ_TIMEOUT_MS)
+                    buffer.copyOf(count.coerceAtLeast(0))
+                }
+            )
+        }
+
+    /** [use] receives the open connection, its claimed interface and the bulk-OUT endpoint. */
+    private fun <T> withConnection(
+        identifier: String,
+        use: (UsbDeviceConnection, UsbInterface, UsbEndpoint) -> T
+    ): T {
         val (vendorId, productId) = PrinterIdentifier.parseUsb(identifier)
 
         val device = usbManager.deviceList.values.firstOrNull {
@@ -56,11 +90,7 @@ class UsbPrinter(private val context: Context) {
                 throw IllegalStateException("Cannot claim USB interface on $identifier")
             }
 
-            Log.d(TAG, "Sending ${data.size} bytes over USB to $identifier")
-            sendInChunks(data) { chunk ->
-                connection.bulkTransfer(endpoint, chunk, chunk.size, TRANSFER_TIMEOUT_MS)
-            }
-            Log.d(TAG, "USB print complete")
+            return use(connection, usbInterface, endpoint)
         } finally {
             try { connection.releaseInterface(usbInterface) } catch (_: Exception) {}
             connection.close()
@@ -73,18 +103,18 @@ class UsbPrinter(private val context: Context) {
             for (i in 0 until device.interfaceCount) {
                 val usbInterface = device.getInterface(i)
                 if (preferPrinterClass && usbInterface.interfaceClass != USB_CLASS_PRINTER) continue
-                val endpoint = bulkOutEndpoint(usbInterface)
+                val endpoint = bulkEndpoint(usbInterface, UsbConstants.USB_DIR_OUT)
                 if (endpoint != null) return usbInterface to endpoint
             }
         }
         return null
     }
 
-    private fun bulkOutEndpoint(usbInterface: UsbInterface): UsbEndpoint? {
+    private fun bulkEndpoint(usbInterface: UsbInterface, direction: Int): UsbEndpoint? {
         for (e in 0 until usbInterface.endpointCount) {
             val endpoint = usbInterface.getEndpoint(e)
             if (endpoint.type == UsbConstants.USB_ENDPOINT_XFER_BULK &&
-                endpoint.direction == UsbConstants.USB_DIR_OUT
+                endpoint.direction == direction
             ) {
                 return endpoint
             }
@@ -128,6 +158,7 @@ class UsbPrinter(private val context: Context) {
         internal const val CHUNK_SIZE = 16384
         private const val USB_CLASS_PRINTER = 7
         private const val TRANSFER_TIMEOUT_MS = 5000
+        private const val READ_TIMEOUT_MS = 100
         private const val PERMISSION_TIMEOUT_SECONDS = 30L
         private const val ACTION_USB_PERMISSION = "com.luis3132.thermal_printer.USB_PERMISSION"
 

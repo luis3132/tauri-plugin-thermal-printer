@@ -8,6 +8,7 @@ use crate::network::{self, NetworkAddress};
 use crate::printer_queue::PrinterQueues;
 use crate::process::process_print::ProcessPrint;
 use crate::process::process_print_test::TestPrinter;
+use crate::status;
 
 pub fn init<R: Runtime, C: DeserializeOwned>(
     _app: &AppHandle<R>,
@@ -64,6 +65,22 @@ impl<R: Runtime> ThermalPrinter<R> {
                 Error::Io(std::io::Error::new(std::io::ErrorKind::InvalidInput, err))
             })?;
         self.print_raw_data(&print_job_request.printer_info.printer, &data)
+    }
+
+    /// Asks the printer itself, so it only works with a direct connection: for the system's
+    /// printers, all there is is the `status` from [`Self::list_thermal_printers`].
+    pub fn get_thermal_printer_status(&self, printer: &str) -> Result<PrinterStatus> {
+        let Some(address) = NetworkAddress::parse(printer) else {
+            return Err(Error::Io(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                format!(
+                    "Only printers used directly over the network (\"host:port\") can report \
+                     their status, and '{printer}' is a system printer"
+                ),
+            )));
+        };
+        let _turn = self.queues.wait_turn(printer)?;
+        Ok(status::interpret(network::read_status(&address)?)?)
     }
 
     /// `printer` is the name of a system printer, or `host:port` to print directly over

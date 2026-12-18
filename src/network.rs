@@ -6,6 +6,8 @@ use std::io::{Error, ErrorKind, Read, Result, Write};
 use std::net::{IpAddr, Ipv6Addr, Shutdown, TcpStream, ToSocketAddrs};
 use std::time::{Duration, Instant};
 
+use crate::status::{is_reply, Replies};
+
 /// Limit to connect to each of the addresses of the printer.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Limit without the printer accepting any data, whatever the size of the job.
@@ -15,6 +17,8 @@ const STALL_TIMEOUT: Duration = Duration::from_secs(20);
 const CHUNK_SIZE: usize = 16 * 1024;
 /// Limit for the printer to close its side once it has the whole job.
 const CLOSE_TIMEOUT: Duration = Duration::from_millis(500);
+/// Limit for the printer to answer each status request.
+const REPLY_TIMEOUT: Duration = Duration::from_millis(1500);
 
 /// A printer identified as `host:port`. The host is an IPv4 address, a host name or an
 /// IPv6 address in brackets, as in `[fe80::1]:9100`.
@@ -107,6 +111,59 @@ pub(crate) fn print_with_timeout(
 
     close(stream);
     Ok(())
+}
+
+/// Asks for the real-time status (`DLE EOT 1` to `4`).
+pub(crate) fn read_status(address: &NetworkAddress) -> Result<Replies> {
+    read_status_with_timeout(address, REPLY_TIMEOUT)
+}
+
+pub(crate) fn read_status_with_timeout(
+    address: &NetworkAddress,
+    reply_timeout: Duration,
+) -> Result<Replies> {
+    let mut stream = connect(address)?;
+    stream.set_nodelay(true)?;
+    stream.set_write_timeout(Some(reply_timeout))?;
+
+    // The answers do not say which request they belong to, so they go one at a time.
+    let mut replies = Replies::default();
+    for (request, reply) in (1..).zip(&mut replies) {
+        stream.write_all(&[0x10, 0x04, request])?;
+        *reply = read_reply(&mut stream, reply_timeout)?;
+    }
+    Ok(replies)
+}
+
+/// `None` if the printer does not answer in time.
+fn read_reply(stream: &mut TcpStream, timeout: Duration) -> Result<Option<u8>> {
+    let deadline = Instant::now() + timeout;
+    let mut received = [0; 64];
+    loop {
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Ok(None);
+        }
+        stream.set_read_timeout(Some(left))?;
+        match stream.read(&mut received) {
+            Ok(0) => {
+                return Err(Error::new(
+                    ErrorKind::UnexpectedEof,
+                    "The printer closed the connection instead of reporting its status",
+                ))
+            }
+            Ok(count) => {
+                if let Some(reply) = received[..count].iter().find(|byte| is_reply(**byte)) {
+                    return Ok(Some(*reply));
+                }
+            }
+            Err(err) => match err.kind() {
+                ErrorKind::WouldBlock | ErrorKind::TimedOut => return Ok(None),
+                ErrorKind::Interrupted => {}
+                _ => return Err(err),
+            },
+        }
+    }
 }
 
 fn connect(address: &NetworkAddress) -> Result<TcpStream> {

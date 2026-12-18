@@ -1,7 +1,7 @@
 import Foundation
 import Network
 
-/// Sends a raw ESC/POS payload to a network printer over a RAW/JetDirect TCP socket
+/// Sends a raw ESC/POS payload to a network printer, or reads its status, over a RAW/JetDirect TCP socket
 /// (typically port 9100). The `identifier` must be `"<host>:<port>"`, as produced by
 /// `NetworkDiscovery`.
 ///
@@ -16,6 +16,7 @@ final class NetworkPrinter {
 
   private var connection: NWConnection?
   private var chunks: ArraySlice<Data> = []
+  private var statusReader: StatusReader?
   private var completion: ((Error?) -> Void)?
 
   /// - Parameters:
@@ -27,6 +28,38 @@ final class NetworkPrinter {
   }
 
   func printRawData(identifier: String, data: Data, completion: @escaping (Error?) -> Void) {
+    connect(
+      identifier,
+      onReady: { printer in
+        printer.chunks = PayloadChunks.split(data, size: PayloadChunks.networkSize)[...]
+        printer.sendNext()
+      },
+      completion: completion)
+  }
+
+  /// Answers to the status requests (see `StatusReader`).
+  func readStatus(identifier: String, completion: @escaping (Result<[Int], Error>) -> Void) {
+    var replies: [Int] = []
+    connect(
+      identifier,
+      onReady: { printer in
+        printer.startReadingStatus { replies = $0 }
+      },
+      completion: { error in
+        if let error = error {
+          completion(.failure(error))
+        } else {
+          completion(.success(replies))
+        }
+      })
+  }
+
+  /// Runs `onReady` on `queue` once connected. `completion` is called by `finish`.
+  private func connect(
+    _ identifier: String,
+    onReady: @escaping (NetworkPrinter) -> Void,
+    completion: @escaping (Error?) -> Void
+  ) {
     let hostPart: String
     let portNumber: UInt16
     switch PrinterIdentifier.networkEndpoint(identifier) {
@@ -47,14 +80,13 @@ final class NetworkPrinter {
 
     queue.async {
       self.completion = completion
-      self.chunks = PayloadChunks.split(data, size: PayloadChunks.networkSize)[...]
 
       let connection = NWConnection(host: NWEndpoint.Host(hostPart), port: port, using: .tcp)
       self.connection = connection
       connection.stateUpdateHandler = { [weak self] state in
         switch state {
         case .ready:
-          self?.sendNext()
+          if let self = self { onReady(self) }
         case .failed(let error):
           self?.finish(error)
         default:
@@ -86,6 +118,42 @@ final class NetworkPrinter {
         self?.sendNext()
       }
     })
+  }
+
+  private func startReadingStatus(onReplies: @escaping ([Int]) -> Void) {
+    guard completion != nil else { return }
+    // From here on, the reader has its own timeouts.
+    watchdog.cancel()
+    let reader = StatusReader(
+      queue: queue,
+      send: { [weak self] request in
+        self?.connection?.send(content: request, completion: .contentProcessed { error in
+          if let error = error { self?.finish(error) }
+        })
+      },
+      completion: { [weak self] replies in
+        onReplies(replies)
+        self?.finish(nil)
+      })
+    statusReader = reader
+    receiveStatus()
+    reader.start()
+  }
+
+  private func receiveStatus() {
+    connection?.receive(minimumIncompleteLength: 1, maximumLength: 64) {
+      [weak self] data, _, isComplete, error in
+      guard let self = self, self.completion != nil else { return }
+      if let data = data { self.statusReader?.received(data) }
+      if let error = error {
+        self.finish(error)
+      } else if isComplete {
+        self.finish(
+          Self.error("The printer closed the connection instead of reporting its status"))
+      } else {
+        self.receiveStatus()
+      }
+    }
   }
 
   private func finish(_ error: Error?) {

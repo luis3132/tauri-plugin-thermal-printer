@@ -4,6 +4,7 @@
 mod commands;
 mod network;
 mod printer_queue;
+mod status;
 mod test;
 #[cfg(all(desktop, not(target_os = "windows")))]
 mod unix_base;
