@@ -164,8 +164,8 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
   (`parse_choice`), y las mayúsculas dan igual.
 - **Pendiente para la 3.0:** los campos siguen siendo `String`. Cambiarlos a enums
   rompería la compilación de las apps que usan los modelos desde Rust.
-- **Pendiente:** los números fuera de rango (por ejemplo `size: 20` en un QR) siguen
-  usando el valor por defecto sin avisar.
+- **Hecho también:** los números fuera de rango (por ejemplo `size: 20` en un QR) dan
+  error en vez de usar el valor por defecto (`check_range`).
 
 ### 3.3 ✅ Límites al decodificar imágenes
 
@@ -192,7 +192,7 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
   solo acepta IPv4 con puerto; `impresora.local:9100` o IPv6 no funcionan.
 - [ ] **Estado real de la impresora** (papel, tapa, errores) con `DLE EOT n`, que
   ya se usa en Bluetooth para confirmar la entrega.
-- [ ] **Documentar en el README** que `setLogo` (`FS q`) escribe en la memoria flash
+- [x] **Documentar en el README** que `setLogo` (`FS q`) escribe en la memoria flash
   de la impresora y que usarlo en cada ticket la desgasta.
 
 ---

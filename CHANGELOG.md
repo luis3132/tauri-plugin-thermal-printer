@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `error_correction`) now reject unknown values with an error that lists the accepted
   ones. Before, a typo printed with a default value and no warning. **Tickets that
   relied on that now fail.** Upper and lower case are accepted in all of them.
+- Numbers outside the documented range (code `size`, `width`, `model`, `columns`,
+  `error_correction`…, logo `key_code` and drawer `pin`) are also rejected, instead of
+  being replaced with a default. The README said a barcode `width` of 1 was valid; the
+  range is 2–6, and 1 was already being replaced with 3.
 - Images over 16384 pixels per side, or over 256 MB once decoded, are rejected with a
   clear error. A small file can declare huge dimensions and use up the memory.
 

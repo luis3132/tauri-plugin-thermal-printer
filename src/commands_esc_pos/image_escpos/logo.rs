@@ -1,5 +1,6 @@
 use super::image_mode::ImageMode;
 use super::image_processor::ImageProcessor;
+use crate::commands_esc_pos::choice::check_range;
 use crate::models::print_sections::Logo as LogoSection;
 
 /// Clase para manejar logos guardados en la memoria de la impresora.
@@ -53,7 +54,10 @@ pub fn process_section(logo: &LogoSection, paper_width_pixels: i32) -> Result<Ve
 
     let mode = ImageMode::parse("logo mode", logo.mode.as_deref().unwrap_or("normal"))?;
 
-    let esc_pos_logo = Logo::new(logo.key_code.unwrap_or(NV_LOGO_KEY_CODE)).set_mode(mode);
+    let key_code = logo.key_code.unwrap_or(NV_LOGO_KEY_CODE);
+    check_range("logo key_code", key_code, 1..=255)?;
+
+    let esc_pos_logo = Logo::new(key_code).set_mode(mode);
     let mut data = esc_pos_logo.get_print_command();
     data.extend_from_slice(b"\n");
     Ok(data)
