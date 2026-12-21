@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-21
+
 ### Added
 
 - `get_thermal_printer_status(printer)`: asks the printer whether it is online, has
@@ -24,7 +26,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Android: network printing now shares the desktop implementation. A printer that stops
   accepting data makes the print fail after 20 s, instead of leaving it stuck.
-
 - Options with a fixed set of values (`align`, `font`, text and image `size`, cut and
   logo `mode`, `feed_type`, `barcode_type`, `text_position`, `databar_type` and QR
   `error_correction`) now reject unknown values with an error that lists the accepted
@@ -152,7 +153,8 @@ No changes to the public API or to how printing behaves.
 
 Earlier versions are listed in the git history.
 
-[Unreleased]: https://github.com/luis3132/tauri-plugin-thermal-printer/compare/2.1.6...HEAD
+[Unreleased]: https://github.com/luis3132/tauri-plugin-thermal-printer/compare/2.2.0...HEAD
+[2.2.0]: https://github.com/luis3132/tauri-plugin-thermal-printer/compare/2.1.6...2.2.0
 [2.1.6]: https://github.com/luis3132/tauri-plugin-thermal-printer/compare/2.1.5...2.1.6
 [2.1.5]: https://github.com/luis3132/tauri-plugin-thermal-printer/compare/2.1.4...2.1.5
 [2.1.4]: https://github.com/luis3132/tauri-plugin-thermal-printer/compare/2.1.2...2.1.4
