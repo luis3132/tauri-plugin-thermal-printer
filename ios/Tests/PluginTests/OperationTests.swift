@@ -85,6 +85,8 @@ private final class FakeNetworkPrinter {
   enum Behavior {
     case reads(after: TimeInterval)
     case neverReads
+    /// Answers each `DLE EOT n` with what the closure gives for `n`.
+    case reportsStatus((UInt8) -> Data)
   }
 
   private let queue = DispatchQueue(label: "fake.printer")
@@ -102,10 +104,15 @@ private final class FakeNetworkPrinter {
       guard let self = self else { return }
       self.connections.append(connection)
       connection.start(queue: self.queue)
-      if case .reads(let delay) = behavior {
+      switch behavior {
+      case .reads(let delay):
         self.queue.asyncAfter(deadline: .now() + delay) {
           self.receive(connection, Data(), onJob)
         }
+      case .neverReads:
+        break
+      case .reportsStatus(let answer):
+        self.answerStatus(connection, answer)
       }
     }
     listener.start(queue: queue)
@@ -123,6 +130,15 @@ private final class FakeNetworkPrinter {
       } else {
         self.receive(connection, soFar, onJob)
       }
+    }
+  }
+
+  private func answerStatus(_ connection: NWConnection, _ answer: @escaping (UInt8) -> Data) {
+    connection.receive(minimumIncompleteLength: 3, maximumLength: 3) { request, _, _, _ in
+      guard let request = request, request.count == 3 else { return }
+      XCTAssertEqual(Array(request.prefix(2)), [0x10, 0x04])
+      connection.send(content: answer(Array(request)[2]), completion: .contentProcessed { _ in })
+      self.answerStatus(connection, answer)
     }
   }
 
@@ -192,5 +208,58 @@ final class NetworkPrinterTests: XCTestCase {
       failed.fulfill()
     }
     wait(for: [failed], timeout: 30)
+  }
+}
+
+final class StatusTests: XCTestCase {
+
+  /// Reads the status of a printer that answers with what `answers` has for each request.
+  private func read(_ answers: [UInt8: [UInt8]]) -> [Int] {
+    let queue = DispatchQueue(label: "status.tests")
+    let done = expectation(description: "completes")
+    var result: [Int] = []
+    var reader: StatusReader?
+    reader = StatusReader(
+      queue: queue,
+      replyTimeout: 0.1,
+      send: { request in
+        let answer = Data(answers[Array(request)[2]] ?? [])
+        queue.async { reader?.received(answer) }
+      },
+      completion: { replies in
+        result = replies
+        done.fulfill()
+      })
+    queue.async { reader?.start() }
+    wait(for: [done], timeout: 5)
+    return queue.sync { result }
+  }
+
+  func testReturnsTheAnswersInOrder() {
+    XCTAssertEqual(read([1: [0x16], 2: [0x12], 3: [0x12], 4: [0x72]]), [0x16, 0x12, 0x12, 0x72])
+  }
+
+  func testUnansweredRequestsDoNotStopTheRest() {
+    XCTAssertEqual(read([1: [0x12], 4: [0x1E]]), [0x12, -1, -1, 0x1E])
+  }
+
+  func testIgnoresOtherDataFromThePrinter() {
+    let noisy: [UInt8] = [0x11, 0x14, 0x00, 0x12]
+    XCTAssertEqual(read([1: noisy, 2: noisy, 3: noisy, 4: noisy]), [0x12, 0x12, 0x12, 0x12])
+  }
+
+  func testReadsTheStatusOfANetworkPrinter() throws {
+    let answers: [UInt8] = [0x1A, 0x16, 0x12, 0x72]
+    let printer = try FakeNetworkPrinter(
+      .reportsStatus { request in Data([answers[Int(request) - 1]]) })
+    defer { printer.stop() }
+
+    let done = expectation(description: "completes")
+    let network = NetworkPrinter()
+    network.readStatus(identifier: "127.0.0.1:\(printer.port)") { result in
+      XCTAssertEqual(try? result.get(), [0x1A, 0x16, 0x12, 0x72])
+      done.fulfill()
+    }
+    wait(for: [done], timeout: 20)
   }
 }

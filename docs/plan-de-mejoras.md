@@ -190,7 +190,7 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
   Android, usar a la vez el nombre y la MAC de una misma impresora crea dos colas.
 - [x] **Android: hostnames e IPv6.** `networkRegex` en `Thermal_Printer_Plugin.kt`
   solo acepta IPv4 con puerto; `impresora.local:9100` o IPv6 no funcionan.
-- [ ] **Estado real de la impresora** (papel, tapa, errores) con `DLE EOT n`, que
+- [x] **Estado real de la impresora** (papel, tapa, errores) con `DLE EOT n`, que
   ya se usa en Bluetooth para confirmar la entrega.
 - [x] **Documentar en el README** que `setLogo` (`FS q`) escribe en la memoria flash
   de la impresora y que usarlo en cada ticket la desgasta.

@@ -13,6 +13,7 @@
     charsPerLine,
     pixelsWidth,
     refreshPrinters,
+    readStatus,
   } from './lib/state.svelte.js'
 
   const TABS = [
@@ -73,7 +74,7 @@
       {#if app.useManual}
         <input
           type="text"
-          placeholder={isMobile ? 'AA:BB:CC:DD:EE:FF o 192.168.1.50:9100' : 'Nombre de la impresora'}
+          placeholder={isMobile ? 'AA:BB:CC:DD:EE:FF o 192.168.1.50:9100' : 'Nombre o 192.168.1.50:9100'}
           bind:value={app.manualTarget}
         />
       {/if}
@@ -81,6 +82,7 @@
         Se envía <code>printer: "{currentTarget() || '—'}"</code>
         ({isMobile ? 'identifier en móvil' : 'nombre en escritorio'}).
       </p>
+      <button class="ghost small" disabled={app.busy} onclick={readStatus}>Leer estado</button>
     </section>
 
     <section>

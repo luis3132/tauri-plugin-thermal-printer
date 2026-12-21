@@ -9,6 +9,10 @@ class PrintRawArgs: Decodable {
   let data: String
 }
 
+class ReadStatusArgs: Decodable {
+  let identifier: String
+}
+
 /// iOS transport layer for the thermal-printer plugin.
 ///
 /// The ESC/POS bytes are generated in Rust (shared with every platform); this plugin only
@@ -82,6 +86,38 @@ class ThermalPrinterPlugin: Plugin {
       inFlight.run(
         NetworkPrinter(),
         start: { $0.printRawData(identifier: identifier, data: data, completion: $1) },
+        completion: completion)
+    case nil:
+      invoke.reject("Unrecognized printer identifier: \(identifier)")
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // read_status — answers to DLE EOT 1-4, interpreted in Rust
+  // ─────────────────────────────────────────────────────────────
+
+  @objc public func read_status(_ invoke: Invoke) throws {
+    let identifier = try invoke.parseArgs(ReadStatusArgs.self).identifier
+
+    let completion: (Result<[Int], Error>) -> Void = { result in
+      switch result {
+      case .success(let replies):
+        invoke.resolve(["replies": replies])
+      case .failure(let error):
+        invoke.reject("Status error: \(error.localizedDescription)")
+      }
+    }
+
+    switch PrinterIdentifier.route(identifier) {
+    case .ble:
+      inFlight.run(
+        BLEPrinter(),
+        start: { $0.readStatus(identifier: identifier, completion: $1) },
+        completion: completion)
+    case .network:
+      inFlight.run(
+        NetworkPrinter(),
+        start: { $0.readStatus(identifier: identifier, completion: $1) },
         completion: completion)
     case nil:
       invoke.reject("Unrecognized printer identifier: \(identifier)")

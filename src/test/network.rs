@@ -1,4 +1,6 @@
-use crate::network::{print, print_with_timeout, NetworkAddress};
+use crate::network::{
+    print, print_with_timeout, read_status, read_status_with_timeout, NetworkAddress,
+};
 use std::io::{ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::thread;
@@ -140,4 +142,62 @@ fn a_printer_that_is_off_is_reported_with_its_address() {
     let err = print(&address, b"x").unwrap_err().to_string();
     let expected = format!("Could not connect to the network printer 127.0.0.1:{port}: ");
     assert!(err.starts_with(&expected), "{err}");
+}
+
+/// Reads status requests and answers each one with what `answer` gives for it.
+fn answer_status(mut stream: TcpStream, answer: impl Fn(u8) -> Vec<u8>) {
+    let mut request = [0; 3];
+    while stream.read_exact(&mut request).is_ok() {
+        assert_eq!(request[..2], [0x10, 0x04]);
+        stream.write_all(&answer(request[2])).unwrap();
+    }
+}
+
+#[test]
+fn reads_every_status_answer() {
+    with_printer(
+        "127.0.0.1",
+        // Other data before the answer: XON and the start of an automatic report.
+        |stream| {
+            answer_status(stream, |request| {
+                vec![
+                    0x11,
+                    0x14,
+                    [0x1A, 0x16, 0x12, 0x72][usize::from(request) - 1],
+                ]
+            })
+        },
+        |address| {
+            let replies = read_status(address).unwrap();
+            assert_eq!(replies, [Some(0x1A), Some(0x16), Some(0x12), Some(0x72)]);
+        },
+    );
+}
+
+#[test]
+fn status_requests_without_an_answer_are_skipped() {
+    with_printer(
+        "127.0.0.1",
+        |stream| {
+            answer_status(stream, |request| match request {
+                1 | 4 => vec![0x12],
+                _ => vec![],
+            })
+        },
+        |address| {
+            let replies = read_status_with_timeout(address, Duration::from_millis(200)).unwrap();
+            assert_eq!(replies, [Some(0x12), None, None, Some(0x12)]);
+        },
+    );
+}
+
+#[test]
+fn a_printer_that_hangs_up_has_no_status() {
+    with_printer(
+        "127.0.0.1",
+        |mut stream| {
+            stream.read_exact(&mut [0; 3]).unwrap();
+        },
+        |address| assert!(read_status(address).is_err()),
+    );
 }

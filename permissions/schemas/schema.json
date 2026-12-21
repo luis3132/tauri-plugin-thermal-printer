@@ -295,6 +295,18 @@
       "type": "string",
       "oneOf": [
         {
+          "description": "Enables the get_thermal_printer_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-thermal-printer-status",
+          "markdownDescription": "Enables the get_thermal_printer_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_thermal_printer_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-thermal-printer-status",
+          "markdownDescription": "Denies the get_thermal_printer_status command without any pre-configured scope."
+        },
+        {
           "description": "Enables the list_thermal_printers command without any pre-configured scope.",
           "type": "string",
           "const": "allow-list-thermal-printers",
@@ -331,10 +343,10 @@
           "markdownDescription": "Denies the test_thermal_printer command without any pre-configured scope."
         },
         {
-          "description": "Default permissions for the plugin\n#### This default permission set includes:\n\n- `allow-print-thermal-printer`\n- `allow-list-thermal-printers`\n- `allow-test-thermal-printer`",
+          "description": "Default permissions for the plugin\n#### This default permission set includes:\n\n- `allow-print-thermal-printer`\n- `allow-list-thermal-printers`\n- `allow-test-thermal-printer`\n- `allow-get-thermal-printer-status`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Default permissions for the plugin\n#### This default permission set includes:\n\n- `allow-print-thermal-printer`\n- `allow-list-thermal-printers`\n- `allow-test-thermal-printer`"
+          "markdownDescription": "Default permissions for the plugin\n#### This default permission set includes:\n\n- `allow-print-thermal-printer`\n- `allow-list-thermal-printers`\n- `allow-test-thermal-printer`\n- `allow-get-thermal-printer-status`"
         }
       ]
     }

@@ -1,7 +1,7 @@
 import Foundation
 import CoreBluetooth
 
-/// Sends a raw ESC/POS payload to a BLE printer via CoreBluetooth.
+/// Sends a raw ESC/POS payload to a BLE printer, or reads its status, via CoreBluetooth.
 ///
 /// The `identifier` must be `"BLE:<peripheral-uuid>"`, as produced by `BLEDiscovery`
 /// (iOS exposes a per-device UUID, never the hardware MAC address).
@@ -20,6 +20,13 @@ final class BLEPrinter: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
   private var writeCharacteristic: CBCharacteristic?
   private var writeType: CBCharacteristicWriteType = .withoutResponse
 
+  // Only when reading the status.
+  private var onReplies: (([Int]) -> Void)?
+  private var statusReader: StatusReader?
+  private var pendingServices = 0
+  private var pendingSubscriptions = 0
+  private var subscribed = false
+
   private var payload = Data()
   private var chunks: ArraySlice<Data> = []
   private var firstChunkSent = false
@@ -28,6 +35,34 @@ final class BLEPrinter: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
   private var finished = false
 
   func printRawData(identifier: String, data: Data, completion: @escaping (Error?) -> Void) {
+    connect(identifier, completion: completion) { printer in
+      printer.payload = data
+    }
+  }
+
+  /// Answers to the status requests (see `StatusReader`).
+  func readStatus(identifier: String, completion: @escaping (Result<[Int], Error>) -> Void) {
+    var replies: [Int] = []
+    connect(
+      identifier,
+      completion: { error in
+        if let error = error {
+          completion(.failure(error))
+        } else {
+          completion(.success(replies))
+        }
+      }
+    ) { printer in
+      printer.onReplies = { replies = $0 }
+    }
+  }
+
+  /// `prepare` runs on `queue` before connecting. `completion` is called by `finish`.
+  private func connect(
+    _ identifier: String,
+    completion: @escaping (Error?) -> Void,
+    prepare: @escaping (BLEPrinter) -> Void
+  ) {
     guard let uuid = PrinterIdentifier.bleUUID(identifier) else {
       completion(Self.error("Invalid BLE identifier: \(identifier)"))
       return
@@ -35,7 +70,7 @@ final class BLEPrinter: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
 
     queue.async {
       self.targetUUID = uuid
-      self.payload = data
+      prepare(self)
       self.completion = completion
       self.central = CBCentralManager(delegate: self, queue: self.queue)
 
@@ -120,7 +155,9 @@ final class BLEPrinter: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
 
   func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
     if let error = error { finish(error); return }
-    for service in peripheral.services ?? [] {
+    let services = peripheral.services ?? []
+    pendingServices = services.count
+    for service in services {
       peripheral.discoverCharacteristics(nil, for: service)
     }
   }
@@ -130,9 +167,23 @@ final class BLEPrinter: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     didDiscoverCharacteristicsFor service: CBService,
     error: Error?
   ) {
+    pendingServices -= 1
+    if onReplies != nil {
+      // Any service may be the one that answers, so wait for all of them.
+      if pendingServices == 0 { subscribe(peripheral) }
+      return
+    }
+
     if writeCharacteristic != nil { return }
     if let error = error { finish(error); return }
 
+    selectWriteCharacteristic(of: service)
+    if let characteristic = writeCharacteristic {
+      startWriting(peripheral, characteristic)
+    }
+  }
+
+  private func selectWriteCharacteristic(of service: CBService) {
     for characteristic in service.characteristics ?? [] {
       if characteristic.properties.contains(.writeWithoutResponse) {
         writeCharacteristic = characteristic
@@ -143,10 +194,6 @@ final class BLEPrinter: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         writeType = .withResponse
       }
     }
-
-    if let characteristic = writeCharacteristic {
-      startWriting(peripheral, characteristic)
-    }
   }
 
   func peripheral(
@@ -155,7 +202,68 @@ final class BLEPrinter: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     error: Error?
   ) {
     if let error = error { finish(error); return }
+    if statusReader != nil { return }
     writeNext(peripheral, characteristic)
+  }
+
+  // MARK: - Status
+
+  /// Listens to a service that can both receive the requests and send the answers.
+  private func subscribe(_ peripheral: CBPeripheral) {
+    for service in peripheral.services ?? [] {
+      let answers = (service.characteristics ?? []).filter {
+        $0.properties.contains(.notify) || $0.properties.contains(.indicate)
+      }
+      selectWriteCharacteristic(of: service)
+      if writeCharacteristic != nil && !answers.isEmpty {
+        pendingSubscriptions = answers.count
+        for characteristic in answers {
+          peripheral.setNotifyValue(true, for: characteristic)
+        }
+        return
+      }
+      writeCharacteristic = nil
+    }
+    finish(Self.error("This BLE printer cannot report its status"))
+  }
+
+  func peripheral(
+    _ peripheral: CBPeripheral,
+    didUpdateNotificationStateFor characteristic: CBCharacteristic,
+    error: Error?
+  ) {
+    if finished || statusReader != nil { return }
+    pendingSubscriptions -= 1
+    if error == nil { subscribed = true }
+    if pendingSubscriptions > 0 { return }
+
+    guard subscribed, let write = writeCharacteristic else {
+      finish(error ?? Self.error("This BLE printer cannot report its status"))
+      return
+    }
+
+    // From here on, the reader has its own timeouts.
+    watchdog.cancel()
+    let reader = StatusReader(
+      queue: queue,
+      send: { [weak self] request in
+        guard let self = self else { return }
+        peripheral.writeValue(request, for: write, type: self.writeType)
+      },
+      completion: { [weak self] replies in
+        self?.onReplies?(replies)
+        self?.finish(nil)
+      })
+    statusReader = reader
+    reader.start()
+  }
+
+  func peripheral(
+    _ peripheral: CBPeripheral,
+    didUpdateValueFor characteristic: CBCharacteristic,
+    error: Error?
+  ) {
+    if let value = characteristic.value { statusReader?.received(value) }
   }
 
   // MARK: - Writing

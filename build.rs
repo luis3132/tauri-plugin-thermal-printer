@@ -2,6 +2,7 @@ const COMMANDS: &[&str] = &[
     "print_thermal_printer",
     "list_thermal_printers",
     "test_thermal_printer",
+    "get_thermal_printer_status",
 ];
 
 fn main() {
