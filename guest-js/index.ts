@@ -935,6 +935,9 @@ export function logo(key_code: number = 1, mode: ImageMode = 'normal'): PrintSec
  * Creates a Logo section that stores an image as the NV logo (`FS q`) instead of
  * printing. The image is downloaded to the printer's non-volatile memory (key code
  * 1) and can later be printed with `logo()`. `key_code`/`mode` are ignored here.
+ *
+ * Send it once, when setting up the printer, and not on every ticket: it writes to
+ * the printer's flash memory, which wears out. For one-off images use `image()`.
  */
 export function setLogo(
   data: string,

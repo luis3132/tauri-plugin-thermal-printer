@@ -1,6 +1,6 @@
 use super::barcode_text_position::BarcodeTextPosition;
 use super::barcode_type::BarcodeType;
-use crate::commands_esc_pos::choice::parse_choice;
+use crate::commands_esc_pos::choice::{check_range, parse_choice};
 use crate::commands_esc_pos::text::text_type::get_styles_diff;
 use crate::models::print_sections::{Barcode as BarcodeSection, GlobalStyles};
 
@@ -142,6 +142,8 @@ pub fn process_section(
             ("both", BarcodeTextPosition::Both),
         ],
     )?;
+
+    check_range("barcode width", barcode.width, 2..=6)?;
 
     let esc_pos_barcode = Barcode::new(barcode_type, barcode.data.clone())
         .set_height(barcode.height)

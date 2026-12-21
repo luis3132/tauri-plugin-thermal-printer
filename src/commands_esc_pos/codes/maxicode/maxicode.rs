@@ -1,3 +1,4 @@
+use crate::commands_esc_pos::choice::check_range;
 use crate::commands_esc_pos::text::text_type::get_styles_diff;
 use crate::models::print_sections::{GlobalStyles, MaxiCode as MaxiCodeSection};
 
@@ -89,6 +90,8 @@ pub fn process_section(
     if maxicode.data.is_empty() {
         return Err("MaxiCode data cannot be empty".to_string());
     }
+
+    check_range("MaxiCode mode", maxicode.mode, 2..=6)?;
 
     let esc_pos = MaxiCode::new(maxicode.data.clone()).set_mode(maxicode.mode);
 
