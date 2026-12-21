@@ -20,7 +20,8 @@ mod commands_esc_pos;
 mod desktop_printers;
 mod error;
 mod models;
-#[cfg(any(mobile, test))]
+#[cfg(not(target_os = "ios"))]
+mod network;
 mod printer_queue;
 mod process;
 
