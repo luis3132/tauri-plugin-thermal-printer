@@ -9,6 +9,9 @@ El plan está dividido en cuatro fases. Las fases 1 y 2 no cambian la API públi
 pueden salir como **2.1.6**. La fase 3 cambia la API (errores y tipos) y debería
 salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
 
+> **Estado (2.2.0):** las fases 1, 2 y 4 están hechas, y la 3 en parte. Lo que falta
+> rompe apps y queda para la 3.0: ver [Pendiente para la 3.0](#pendiente-para-la-30).
+
 ---
 
 ## Fase 1 — Bugs (patch, sin cambios de API)
@@ -150,6 +153,8 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
 - **Solución:** variantes concretas (`InvalidInput`, `PrinterNotFound`,
   `PermissionDenied`, `ConnectionFailed`, `Timeout`, `Io`…) serializadas como
   `{ kind, message }`, con su tipo correspondiente en TypeScript.
+- **Pendiente para la 3.0:** las apps que tratan el error como un texto (por ejemplo
+  `String(e)` o `e.includes(...)`) dejarían de funcionar.
 
 ### 3.2 ✅ (en parte) Enums en vez de strings
 
@@ -203,5 +208,32 @@ salir como **2.2.0** o **3.0.0**. La fase 4 son features nuevas.
 |----|-----------|---------|
 | 1 | Fase 2 primero (higiene + CI), para que el CI valide lo demás | 2.1.6 |
 | 2 | Fase 1 (bugs 1.1–1.6) | 2.1.6 |
-| 3 | Fase 3 (errores tipados, enums, límites de imagen) | 2.2.0 |
-| 4+ | Fase 4, una feature por PR | 2.2.x / 2.3.0 |
+| 3 | Fase 3: límites de imagen, valores y números inválidos | 2.2.0 |
+| 4+ | Fase 4, una feature por PR | 2.2.0 |
+| 5 | Errores tipados y enums en Rust (ver abajo) | 3.0.0 |
+
+---
+
+## Pendiente para la 3.0
+
+Rompen las apps, así que conviene sacarlos juntos para romperlas una sola vez.
+
+- [ ] **Errores tipados** (3.1). Es lo de más valor: la app podría distinguir
+  "impresora no encontrada" de "sin permiso" o "datos inválidos".
+- [ ] **Enums en Rust** (3.2). Un valor mal escrito fallaría al compilar. Para las
+  apps de JS no cambia nada, y hoy ya da un error claro al imprimir.
+
+### Limitaciones conocidas
+
+No rompen nada, así que pueden salir en cualquier versión.
+
+- [ ] **Escritorio: las impresoras de red no se listan.** `list_thermal_printers`
+  solo devuelve las instaladas en CUPS o Windows; hay que saber la dirección
+  `host:port`. Se podría buscar con mDNS (`_pdl-datastream._tcp`), como ya hace iOS.
+- [ ] **Estado de impresoras del sistema.** `get_thermal_printer_status` no funciona
+  con las instaladas en CUPS o Windows, porque el sistema no deja leer lo que
+  contesta la impresora. Como mucho se podría dar el estado de la cola (pausada,
+  sin conexión) que reporta el sistema.
+- [ ] **Android: dos colas para una misma impresora.** Usar a la vez el nombre y la
+  MAC de una impresora Bluetooth crea dos colas, y esos trabajos pueden chocar. Se
+  arregla resolviendo el nombre a la MAC antes de encolar.
