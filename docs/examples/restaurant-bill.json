@@ -1,0 +1,47 @@
+{
+  "title": "Restaurant bill (80 mm)",
+  "description": "The bill a waiter brings to the table: order number, dishes with prices, subtotal and a suggested tip.",
+  "printer": "TM-T20II",
+  "paper_size": "Mm80",
+  "options": {"code_page": 0, "encode": "ACCENT_REMOVER"},
+  "sections": [
+    {"Title": {"text": "EL BUEN SABOR"}},
+    {"Text": {"text": "Restaurante - Comida Mexicana", "styles": {"align": "center"}}},
+    {"Text": {"text": "Tel: (555) 987-6543", "styles": {"align": "center"}}},
+    {"Line": {"character": "="}},
+    {"Text": {"text": "ORDEN #145", "styles": {"bold": true}}},
+    {"Text": {"text": "Mesa: 12"}},
+    {"Text": {"text": "Mesero: Carlos Ruiz"}},
+    {"Text": {"text": "Fecha: 14/10/2025 14:30"}},
+    {"Line": {"character": "="}},
+    {"Table": {
+      "columns": 3,
+      "column_widths": [5, 28, 15],
+      "header": [{"text": "CANT"}, {"text": "PLATILLO"}, {"text": "PRECIO"}],
+      "body": [
+        [{"text": "2"}, {"text": "Tacos al Pastor"}, {"text": "$45.00"}],
+        [{"text": "1"}, {"text": "Enchiladas Verdes"}, {"text": "$85.00"}],
+        [{"text": "1"}, {"text": "Pozole Grande"}, {"text": "$95.00"}],
+        [{"text": "3"}, {"text": "Refresco 600ml"}, {"text": "$36.00"}],
+        [{"text": "1"}, {"text": "Agua de Horchata"}, {"text": "$25.00"}]
+      ],
+      "truncate": false
+    }},
+    {"Line": {"character": "="}},
+    {"Table": {
+      "columns": 2,
+      "column_widths": [32, 16],
+      "body": [
+        [{"text": "SUBTOTAL:"}, {"text": "$286.00"}],
+        [{"text": "Propina Sugerida (10%):"}, {"text": "$28.60"}]
+      ],
+      "truncate": false
+    }},
+    {"Line": {"character": "="}},
+    {"Text": {"text": "TOTAL: $314.60", "styles": {"bold": true, "align": "center"}}},
+    {"Line": {"character": "="}},
+    {"Text": {"text": "¡Gracias por su visita!", "styles": {"align": "center"}}},
+    {"Text": {"text": "Esperamos verlo pronto", "styles": {"align": "center"}}},
+    {"Feed": {"feed_type": "lines", "value": 3}}
+  ]
+}

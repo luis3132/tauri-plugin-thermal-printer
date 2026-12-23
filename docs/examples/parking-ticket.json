@@ -1,0 +1,28 @@
+{
+  "title": "Parking ticket (80 mm)",
+  "description": "The ticket given at a car park entrance: entry time, vehicle, rates and a barcode to scan when leaving.",
+  "printer": "TM-T20II",
+  "paper_size": "Mm80",
+  "options": {"code_page": 0, "encode": "ACCENT_REMOVER"},
+  "sections": [
+    {"Title": {"text": "ESTACIONAMIENTO", "styles": {"bold": true}}},
+    {"Subtitle": {"text": "PLAZA COMERCIAL", "styles": {"align": "center"}}},
+    {"Line": {"character": "="}},
+    {"Text": {"text": "Ticket: E-5678"}},
+    {"Text": {"text": "Entrada: 14/10/2025 10:15"}},
+    {"Text": {"text": "Caseta: A-01"}},
+    {"Line": {"character": "-"}},
+    {"Text": {"text": "Vehículo: ABC-1234"}},
+    {"Text": {"text": "Nivel: 2 - Zona B"}},
+    {"Line": {"character": "="}},
+    {"Text": {"text": "TARIFAS:", "styles": {"bold": true}}},
+    {"Text": {"text": "Primera hora: $20.00"}},
+    {"Text": {"text": "Hora adicional: $15.00"}},
+    {"Text": {"text": "Máximo 24hrs: $180.00"}},
+    {"Line": {"character": "-"}},
+    {"Text": {"text": "CONSERVE SU TICKET", "styles": {"bold": true, "align": "center"}}},
+    {"Text": {"text": "Para salida y pago", "styles": {"align": "center"}}},
+    {"Barcode": {"data": "E5678", "barcode_type": "CODE128", "width": 2, "height": 60, "text_position": "below", "align": "center"}},
+    {"Feed": {"feed_type": "lines", "value": 3}}
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "title": "Text styles (80 mm)",
+  "description": "Every text style side by side: sizes, fonts, bold, underline, inverted text and alignment. Print it to see how your printer renders each one.",
+  "printer": "TM-T20II",
+  "paper_size": "Mm80",
+  "options": {"code_page": 0, "encode": "ACCENT_REMOVER"},
+  "sections": [
+    {"Title": {"text": "Title"}},
+    {"Subtitle": {"text": "Subtitle"}},
+    {"Text": {"text": "Normal text, font A: 48 characters per line"}},
+    {"Text": {"text": "Font B fits more characters on each line of paper", "styles": {"font": "B"}}},
+    {"Line": {"character": "-"}},
+    {"Text": {"text": "Bold", "styles": {"bold": true}}},
+    {"Text": {"text": "Underline", "styles": {"underline": true}}},
+    {"Text": {"text": " Inverted ", "styles": {"invert": true}}},
+    {"Text": {"text": "Double strike (bolder on cheap printers)", "styles": {"double_strike": true}}},
+    {"Line": {"character": "-"}},
+    {"Text": {"text": "Double height", "styles": {"size": "height"}}},
+    {"Text": {"text": "Double width", "styles": {"size": "width"}}},
+    {"Text": {"text": "Double size", "styles": {"size": "double"}}},
+    {"Line": {"character": "-"}},
+    {"Text": {"text": "Left"}},
+    {"Text": {"text": "Center", "styles": {"align": "center"}}},
+    {"Text": {"text": "Right", "styles": {"align": "right"}}},
+    {"GlobalStyles": {"align": "center", "bold": true}},
+    {"Text": {"text": "GlobalStyles applies to what follows"}},
+    {"Line": {"character": "="}},
+    {"GlobalStyles": {"reset": true}},
+    {"Cut": {"mode": "partial", "feed": 3}}
+  ]
+}

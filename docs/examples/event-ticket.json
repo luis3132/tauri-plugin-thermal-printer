@@ -1,0 +1,40 @@
+{
+  "title": "Event ticket (80 mm)",
+  "description": "A concert ticket with the date, the seat in a two-column table, the holder, conditions and a QR code for the entrance.",
+  "printer": "TM-T20II",
+  "paper_size": "Mm80",
+  "options": {"code_page": 0, "encode": "ACCENT_REMOVER"},
+  "sections": [
+    {"Title": {"text": "CONCIERTO 2025", "styles": {"bold": true}}},
+    {"Subtitle": {"text": "BANDA ROCK NACIONAL", "styles": {"align": "center"}}},
+    {"Line": {"character": "="}},
+    {"Text": {"text": "Boleto: #A-1234567"}},
+    {"Text": {"text": "Fecha: 25/10/2025"}},
+    {"Text": {"text": "Hora: 20:00 hrs"}},
+    {"Text": {"text": "Lugar: Auditorio Nacional"}},
+    {"Line": {"character": "-"}},
+    {"Table": {
+      "columns": 2,
+      "column_widths": [24, 24],
+      "body": [
+        [{"text": "Zona:"}, {"text": "Preferente A"}],
+        [{"text": "Fila:"}, {"text": "12"}],
+        [{"text": "Asiento:"}, {"text": "45"}]
+      ],
+      "truncate": false
+    }},
+    {"Line": {"character": "="}},
+    {"Text": {"text": "PRECIO: $850.00", "styles": {"bold": true, "align": "center"}}},
+    {"Line": {"character": "="}},
+    {"Text": {"text": "Titular: Juan Pérez"}},
+    {"Text": {"text": "ID: 1234567890"}},
+    {"Line": {"character": "-"}},
+    {"Text": {"text": "IMPORTANTE:", "styles": {"bold": true}}},
+    {"Text": {"text": "- Presentar identificación"}},
+    {"Text": {"text": "- Llegar 30 min antes"}},
+    {"Text": {"text": "- No se permiten reembolsos"}},
+    {"Qr": {"data": "TICKET-A1234567-CONCIERTO2025", "size": 6, "error_correction": "H", "model": 2, "align": "center"}},
+    {"Barcode": {"data": "A1234567", "barcode_type": "CODE128", "width": 2, "height": 60, "text_position": "below", "align": "center"}},
+    {"Feed": {"feed_type": "lines", "value": 3}}
+  ]
+}

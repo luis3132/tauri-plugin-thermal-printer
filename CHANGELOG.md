@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The documentation moved from the README to pages in
+  [`docs/`](https://github.com/luis3132/tauri-plugin-thermal-printer/tree/main/docs), and the
+  README is now a short introduction.
+- The example tickets are JSON files in
+  [`docs/examples`](https://github.com/luis3132/tauri-plugin-thermal-printer/tree/main/docs/examples),
+  each with a preview drawn from the bytes the plugin really sends. A test checks that every
+  example is accepted and that its preview is up to date.
+
+### Fixed
+
+- Documentation that did not match the plugin:
+  - The JS package was imported as `tauri-plugin-thermal-printer-api` in some snippets; it
+    is `tauri-plugin-thermal-printer`.
+  - `paper_size` and a table's `truncate` were described as optional; both are required.
+  - Table cell styles were shown in examples, but they are ignored: the whole table uses the
+    current global styles.
+  - A `Beep` `duration` was described in milliseconds; it is 1–9.
+  - A `Cut` `feed` was described in lines; it is in the printer's motion units.
+  - The `set_logo` example lacked the required `align` and `size`.
+  - No `Cut` is added automatically, and there is no `options.cut_paper`.
+  - Titles fit half as many characters per line: one example wrapped.
+  - Several `test_thermal_printer` options were missing.
+
 ## [2.2.0] - 2026-12-21
 
 ### Added

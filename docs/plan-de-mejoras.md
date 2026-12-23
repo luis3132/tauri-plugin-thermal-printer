@@ -223,6 +223,23 @@ Rompen las apps, así que conviene sacarlos juntos para romperlas una sola vez.
 - [ ] **Enums en Rust** (3.2). Un valor mal escrito fallaría al compilar. Para las
   apps de JS no cambia nada, y hoy ya da un error claro al imprimir.
 
+### Fallos encontrados al hacer las vistas previas
+
+Cambian lo que se imprime, así que van en su propio PR (2.2.1). Las vistas previas de
+`docs/examples` muestran hoy el comportamiento con estos fallos.
+
+- [ ] **`ESC !` apaga la negrita.** `get_styles_diff` cambia el tamaño con `ESC !`
+  después de `ESC E`, y `ESC !` también fija la negrita, el subrayado y la fuente. Por eso
+  los subtítulos (negrita forzada) y los textos grandes en negrita salen sin negrita.
+  Arreglo: cambiar el tamaño con `GS !`, que solo toca el tamaño.
+- [ ] **Cortes invertidos.** Con avance (`GS V m n`), Epson define `m = 65` como corte
+  completo y `m = 66` como parcial, y el plugin los usa al revés (`CUT_MODE_PARTIAL = 65`).
+- [ ] **Estilos de las celdas de tabla.** Se aceptan pero se ignoran: toda la tabla sale con
+  los estilos globales y alineada a la izquierda. Lo esperable es respetar al menos `bold` y
+  `align` de cada celda.
+- [ ] **CODE128 sin juego de caracteres.** Epson exige que los datos empiecen por `{A`,
+  `{B` o `{C`; el plugin los manda tal cual, y en impresoras estrictas puede no imprimirse.
+
 ### Limitaciones conocidas
 
 No rompen nada, así que pueden salir en cualquier versión.

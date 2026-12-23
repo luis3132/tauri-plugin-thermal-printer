@@ -1,0 +1,19 @@
+{
+  "title": "Product label (58 mm)",
+  "description": "A shelf or product label with the name, model, price and an EAN-13 barcode.",
+  "printer": "TM-T20II",
+  "paper_size": "Mm58",
+  "options": {"code_page": 0, "encode": "ACCENT_REMOVER"},
+  "sections": [
+    {"Title": {"text": "PRODUCTO", "styles": {"bold": true}}},
+    {"Line": {"character": "-"}},
+    {"Text": {"text": "Nombre: Laptop HP"}},
+    {"Text": {"text": "Modelo: 15-dy2021la"}},
+    {"Text": {"text": "UPC: 7501234567893"}},
+    {"Line": {"character": "-"}},
+    {"Text": {"text": "PRECIO: $12,999.00", "styles": {"bold": true, "align": "center"}}},
+    {"Line": {"character": "-"}},
+    {"Barcode": {"data": "7501234567893", "barcode_type": "EAN13", "width": 2, "height": 50, "text_position": "below", "align": "center"}},
+    {"Feed": {"feed_type": "lines", "value": 2}}
+  ]
+}
