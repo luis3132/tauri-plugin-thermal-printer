@@ -21,11 +21,13 @@ with TypeScript helpers, and the plugin turns it into ESC/POS commands for the p
 - **Printer status:** paper out, cover open, errors.
 - **Encodings** for accents and other alphabets.
 
-| | Linux | macOS | Windows | Android | iOS |
-| --- | :-: | :-: | :-: | :-: | :-: |
-| USB | ✅ | ✅ | ✅ | ✅ | |
-| Network | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Bluetooth | | | | ✅ | ✅ BLE |
+| Platform | Supported |
+| -------- | --------- |
+| Linux    | ✅        |
+| macOS    | ✅        |
+| Windows  | ✅        |
+| Android  | ✅        |
+| iOS      | ? (Network + BLE) |
 
 ## Install
 
