@@ -1,0 +1,21 @@
+{
+  "title": "QR codes and barcodes (80 mm)",
+  "description": "The codes most printers support: a QR code with a link and the common 1D barcodes, each with its digits printed below.",
+  "printer": "TM-T20II",
+  "paper_size": "Mm80",
+  "options": {"code_page": 0, "encode": "ACCENT_REMOVER"},
+  "sections": [
+    {"Subtitle": {"text": "QR code", "styles": {"align": "center"}}},
+    {"Qr": {"data": "https://github.com/luis3132/tauri-plugin-thermal-printer", "size": 6, "error_correction": "M", "model": 2, "align": "center"}},
+    {"Line": {"character": "-"}},
+    {"Text": {"text": "EAN-13 (retail products)", "styles": {"align": "center"}}},
+    {"Barcode": {"data": "7501234567893", "barcode_type": "EAN13", "width": 3, "height": 80, "text_position": "below", "align": "center"}},
+    {"Line": {"character": "-"}},
+    {"Text": {"text": "CODE128 (letters and digits)", "styles": {"align": "center"}}},
+    {"Barcode": {"data": "ORDER-2025-0042", "barcode_type": "CODE128", "width": 2, "height": 80, "text_position": "below", "align": "center"}},
+    {"Line": {"character": "-"}},
+    {"Text": {"text": "CODE39", "styles": {"align": "center"}}},
+    {"Barcode": {"data": "ABC-123", "barcode_type": "CODE39", "width": 2, "height": 60, "text_position": "below", "align": "center"}},
+    {"Cut": {"mode": "partial", "feed": 3}}
+  ]
+}

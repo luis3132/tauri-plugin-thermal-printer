@@ -1,0 +1,29 @@
+{
+  "title": "Kitchen order (80 mm)",
+  "description": "An order sent to the kitchen printer: bold dishes with their notes, no prices, and a beep so the cooks notice it.",
+  "printer": "TM-T20II",
+  "paper_size": "Mm80",
+  "options": {"code_page": 0, "encode": "ACCENT_REMOVER"},
+  "sections": [
+    {"Title": {"text": "*** COMANDA COCINA ***", "styles": {"bold": true}}},
+    {"Text": {"text": "Orden: #145", "styles": {"bold": true}}},
+    {"Text": {"text": "Mesa: 12", "styles": {"bold": true}}},
+    {"Text": {"text": "Hora: 14:30", "styles": {"bold": true}}},
+    {"Line": {"character": "="}},
+    {"Text": {"text": "2x TACOS AL PASTOR", "styles": {"bold": true}}},
+    {"Text": {"text": "   - Sin cebolla"}},
+    {"Text": {"text": "   - Extra cilantro"}},
+    {"Line": {"character": "-"}},
+    {"Text": {"text": "1x ENCHILADAS VERDES", "styles": {"bold": true}}},
+    {"Text": {"text": "   - Término medio"}},
+    {"Line": {"character": "-"}},
+    {"Text": {"text": "1x POZOLE GRANDE", "styles": {"bold": true}}},
+    {"Text": {"text": "   - Extra rábanos"}},
+    {"Text": {"text": "   - Sin orégano"}},
+    {"Line": {"character": "="}},
+    {"Text": {"text": "Mesero: Carlos"}},
+    {"Text": {"text": "Notas: Cliente regular"}},
+    {"Feed": {"feed_type": "lines", "value": 3}},
+    {"Beep": {"times": 2, "duration": 100}}
+  ]
+}

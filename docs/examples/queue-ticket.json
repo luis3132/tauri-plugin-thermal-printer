@@ -1,0 +1,24 @@
+{
+  "title": "Queue ticket (58 mm)",
+  "description": "A take-a-number ticket for a bank or office: a big turn number, the waiting time and a QR code to follow the queue.",
+  "printer": "TM-T20II",
+  "paper_size": "Mm58",
+  "options": {"code_page": 0, "encode": "ACCENT_REMOVER"},
+  "sections": [
+    {"Title": {"text": "TICKET DE TURNO", "styles": {"bold": true}}},
+    {"Line": {"character": "="}},
+    {"Text": {"text": "A-123", "styles": {"bold": true, "align": "center", "size": "double"}}},
+    {"Line": {"character": "="}},
+    {"Text": {"text": "Servicio: Cajas"}},
+    {"Text": {"text": "Fecha: 14/10/2025"}},
+    {"Text": {"text": "Hora: 15:45"}},
+    {"Line": {"character": "-"}},
+    {"Text": {"text": "En espera: 8 turnos"}},
+    {"Text": {"text": "Tiempo aprox: 20 min"}},
+    {"Line": {"character": "-"}},
+    {"Qr": {"data": "A-123", "size": 4, "error_correction": "L", "model": 2, "align": "center"}},
+    {"Text": {"text": "Escanea para consultar", "styles": {"align": "center"}}},
+    {"Feed": {"feed_type": "lines", "value": 2}},
+    {"Beep": {"times": 1, "duration": 100}}
+  ]
+}

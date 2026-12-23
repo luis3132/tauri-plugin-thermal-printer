@@ -2,7 +2,9 @@
 //! individual files (e.g. `test.rs`).
 
 mod commands;
+mod examples;
 mod network;
+mod preview;
 mod printer_queue;
 mod status;
 mod test;

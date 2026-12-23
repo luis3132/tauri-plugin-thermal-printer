@@ -1,0 +1,67 @@
+{
+  "title": "Supermarket receipt (80 mm)",
+  "description": "A long purchase receipt: store details, an item table, totals, payment and change, and a QR code and barcode to look the ticket up.",
+  "printer": "TM-T20II",
+  "paper_size": "Mm80",
+  "options": {"code_page": 0, "encode": "ACCENT_REMOVER"},
+  "sections": [
+    {"Title": {"text": "SUPERMERCADO LA ECONOMÍA", "styles": {"bold": true}}},
+    {"Text": {"text": "Sucursal Centro", "styles": {"align": "center"}}},
+    {"Text": {"text": "Av. Juárez #1234, Col. Centro", "styles": {"align": "center"}}},
+    {"Text": {"text": "Tel: (555) 123-4567", "styles": {"align": "center"}}},
+    {"Text": {"text": "RFC: SUPE850101ABC", "styles": {"align": "center"}}},
+    {"Line": {"character": "="}},
+    {"Text": {"text": "TICKET DE COMPRA", "styles": {"bold": true, "align": "center"}}},
+    {"Text": {"text": "Fecha: 14/10/2025 15:45:30"}},
+    {"Text": {"text": "Ticket: #0012345"}},
+    {"Text": {"text": "Cajero: María González"}},
+    {"Text": {"text": "Caja: 03"}},
+    {"Line": {"character": "="}},
+    {"Table": {
+      "columns": 4,
+      "column_widths": [5, 20, 11, 12],
+      "header": [{"text": "CANT"}, {"text": "DESCRIPCIÓN"}, {"text": "P.U."}, {"text": "TOTAL"}],
+      "body": [
+        [{"text": "2"}, {"text": "Leche Lala 1L"}, {"text": "$22.50"}, {"text": "$45.00"}],
+        [{"text": "1"}, {"text": "Pan Bimbo Blanco"}, {"text": "$38.00"}, {"text": "$38.00"}],
+        [{"text": "3"}, {"text": "Coca Cola 600ml"}, {"text": "$16.00"}, {"text": "$48.00"}],
+        [{"text": "1"}, {"text": "Cereal Zucaritas"}, {"text": "$75.00"}, {"text": "$75.00"}],
+        [{"text": "1"}, {"text": "Azúcar 1kg"}, {"text": "$25.00"}, {"text": "$25.00"}]
+      ],
+      "truncate": false
+    }},
+    {"Line": {"character": "="}},
+    {"Table": {
+      "columns": 2,
+      "column_widths": [32, 16],
+      "body": [
+        [{"text": "SUBTOTAL:"}, {"text": "$1,280.00"}],
+        [{"text": "IVA (16%):"}, {"text": "$204.80"}]
+      ],
+      "truncate": false
+    }},
+    {"Line": {"character": "="}},
+    {"Text": {"text": "TOTAL: $1,484.80", "styles": {"bold": true, "align": "center"}}},
+    {"Line": {"character": "="}},
+    {"Text": {"text": "Forma de Pago: EFECTIVO"}},
+    {"Table": {
+      "columns": 2,
+      "column_widths": [32, 16],
+      "body": [
+        [{"text": "Pago con:"}, {"text": "$1,500.00"}],
+        [{"text": "Cambio:"}, {"text": "$15.20"}]
+      ],
+      "truncate": false
+    }},
+    {"Line": {"character": "-"}},
+    {"Text": {"text": "Artículos: 25", "styles": {"align": "center"}}},
+    {"Text": {"text": "Ahorro total: $85.50", "styles": {"align": "center"}}},
+    {"Line": {"character": "-"}},
+    {"Text": {"text": "¡GRACIAS POR SU COMPRA!", "styles": {"bold": true, "align": "center"}}},
+    {"Text": {"text": "Vuelva pronto", "styles": {"align": "center"}}},
+    {"Text": {"text": "www.supereconomia.com", "styles": {"align": "center"}}},
+    {"Qr": {"data": "https://supereconomia.com/ticket/0012345", "size": 5, "error_correction": "M", "model": 2, "align": "center"}},
+    {"Barcode": {"data": "0012345", "barcode_type": "CODE128", "width": 2, "height": 50, "text_position": "below", "align": "center"}},
+    {"Feed": {"feed_type": "lines", "value": 3}}
+  ]
+}

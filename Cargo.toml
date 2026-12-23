@@ -7,7 +7,7 @@ edition = "2021"
 license = "MIT" 
 repository = "https://github.com/luis3132/tauri-plugin-thermal-printer"
 rust-version = "1.88"
-exclude = ["/examples", "/dist-js", "/guest-js", "/node_modules"]
+exclude = ["/examples", "/dist-js", "/guest-js", "/node_modules", "/docs"]
 links = "tauri-plugin-thermal-printer"
 
 [features]
@@ -30,3 +30,8 @@ winapi = { version = "0.3", features = ["winspool", "wingdi", "winbase", "handle
 
 [build-dependencies]
 tauri-plugin = { version = "2.5.2", features = ["build"] }
+
+# Only for the ticket previews in docs/examples (src/test/preview.rs).
+[dev-dependencies]
+qrcode = { version = "0.15", default-features = false }
+barcoders = { version = "2", default-features = false, features = ["std"] }
